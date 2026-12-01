@@ -23,7 +23,7 @@ There is no website: every address opens the phone app at `/app`.
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env      # optional: add GEMINI_API_KEY for Ritu's AI answers
+cp .env.example .env      # optional: add ANTHROPIC_API_KEY for Ritu's AI answers
 python app.py             # open http://localhost:5000/app
 ```
 
@@ -34,15 +34,13 @@ Run the maths tests with `python tests/test_loans.py`.
 ## Go live (Vercel + Supabase)
 
 1. **Supabase** (free): create a project at [supabase.com](https://supabase.com). In **SQL Editor**, paste and run `supabase/schema.sql`. In **Authentication → Sign In / Providers**, keep Email on (turn off "Confirm email" while testing if you like).
-2. **Gemini** (free): create an API key in Google AI Studio.
+2. **Claude**: create an API key in the Claude Console (pay per use).
 3. **Vercel → Project → Settings → Environment Variables**, add:
    - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` (Supabase → Project Settings → API)
    - `SECRET_KEY`: any long random string
    - `ADMIN_EMAILS`: your email
-   - `GEMINI_API_KEY` (and optionally `SARVAM_API_KEY` for voice)
+   - `ANTHROPIC_API_KEY` and `AI_PROVIDER=claude` (and optionally `SARVAM_API_KEY` for voice)
 4. Redeploy. Sign up in the app with your admin email; admin mode opens. Go to **More → Banks** and replace the sample banks with the lenders you're empanelled with.
-
-Before real customers use it, move Ritu to a paid AI tier (`AI_PROVIDER=claude` with `ANTHROPIC_API_KEY`, or Gemini's paid tier): on Gemini's free tier, Google may use the data to improve its products.
 
 ## Project layout
 
@@ -51,7 +49,7 @@ app.py                 Flask app: wires the app together; every address opens /a
 customer.py            Customer app routes: sign-in, details, loans, CIBIL report, best banks, Ask Ritu, requests
 admin.py               Admin mode routes: requests, customers, activity, bank rates, Excel export, AI check, daily cleanup
 core/loans.py          Loan maths: EMIs, payoff plans, balance transfers, best banks, eligibility
-core/advisor.py        Ritu the advisor: Gemini (with backup models) / Claude / Sarvam, anonymised context
+core/advisor.py        Ritu the advisor: Claude, anonymised context
 core/report.py         Reads CIBIL PDFs with Claude (score and active loans only)
 core/store.py          Database: Supabase in production, SQLite locally
 core/auth.py           Sign-in: Supabase accounts, or local test mode
@@ -71,9 +69,8 @@ public/static/m/       App JavaScript, styles and icons
 
 | Variable | Used for |
 |---|---|
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Ritu's AI answers (free tier to start) |
-| `AI_PROVIDER` | `auto`, `gemini`, `claude` or `sarvam` |
-| `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` | Claude instead of Gemini (paid) |
+| `ANTHROPIC_API_KEY`, `CLAUDE_MODEL` | Ritu's AI answers and CIBIL report reading |
+| `AI_PROVIDER` | Set to `claude` |
 | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY` | Database and customer accounts |
 | `SUPABASE_GOOGLE_LOGIN` | `1` to show "Continue with Google" (after enabling it in Supabase) |
 | `SECRET_KEY` | Signs the login cookie. Required on Vercel |

@@ -7,18 +7,14 @@ Names, PAN, addresses, phone numbers and account numbers are never returned
 or stored by the app. The PDF itself is kept in private storage for the
 Credwise team.
 
-Reader: Claude when ANTHROPIC_API_KEY is set. Otherwise Gemini, but only when
-REPORT_AI=gemini is set, because the report holds the customer's PAN, address
-and loan history: use a Gemini key with billing on (Google's paid tier doesn't
-use the data to improve its products). With neither, the PDF is saved for the
-team and customers type their score.
+Reader: Claude, when ANTHROPIC_API_KEY is set. Without it, the PDF is saved
+for the team and customers type their score.
 """
 import base64
 import io
 import json
 import os
 import re
-import time
 
 import requests
 
@@ -62,8 +58,6 @@ class ReportError(RuntimeError):
 def reader():
     if os.getenv("ANTHROPIC_API_KEY"):
         return "claude"
-    if os.getenv("GEMINI_API_KEY") and (os.getenv("REPORT_AI") or "").lower() == "gemini":
-        return "gemini"
     return None
 
 
@@ -158,69 +152,6 @@ def pdf_text(pdf_bytes):
 LAST_FAILURE = {"detail": ""}   # why the most recent read failed, for the activity log
 
 
-def _gemini_text(pdf_bytes):
-    """Gemini reads the report. Sends the text when the PDF has a text layer,
-    otherwise the PDF itself. Tries a backup model if the first fails."""
-    from core.advisor import GEMINI_FALLBACKS
-    first = os.getenv("GEMINI_REPORT_MODEL") or os.getenv("GEMINI_MODEL") or GEMINI_FALLBACKS[0]
-    models = [first] + [m for m in GEMINI_FALLBACKS if m != first]
-    text = pdf_text(pdf_bytes)
-    if text:
-        parts = [{"text": PROMPT + "\n\nREPORT TEXT:\n" + text[:180000]}]
-    else:
-        parts = [{"inline_data": {"mime_type": "application/pdf", "data": base64.b64encode(pdf_bytes).decode("ascii")}},
-                 {"text": PROMPT}]
-    body = {
-        "contents": [{"role": "user", "parts": parts}],
-        # newer models "think" before answering and that counts against this limit,
-        # so leave plenty of room for the JSON itself
-        "generationConfig": {"temperature": 0, "maxOutputTokens": 24000, "responseMimeType": "application/json"},
-    }
-    deadline = time.monotonic() + 50          # Vercel stops the function at 60 s
-    tried = []
-    for model in models:
-        left = deadline - time.monotonic()
-        if left < 8:
-            break
-        try:
-            r = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"], "Content-Type": "application/json"},
-                json=body, timeout=min(40, left),
-            )
-        except requests.Timeout:
-            tried.append(f"{model}: timed out")
-            continue
-        except requests.RequestException as exc:
-            tried.append(f"{model}: {type(exc).__name__}")
-            continue
-        if r.status_code >= 400:
-            msg = ""
-            try:
-                msg = r.json().get("error", {}).get("message", "")
-            except ValueError:
-                pass
-            tried.append(f"{model}: {r.status_code} {msg[:120]}")
-            if r.status_code in (429, 500, 502, 503, 504, 404):
-                continue
-            LAST_FAILURE["detail"] = "; ".join(tried)
-            print("[report] gemini failed:", LAST_FAILURE["detail"])
-            raise ReportError(f"Couldn't read the report ({r.status_code}). Type your score instead.")
-        try:
-            cand = r.json()["candidates"][0]
-            out = "".join(p.get("text", "") for p in cand.get("content", {}).get("parts", []) if not p.get("thought"))
-        except (KeyError, IndexError, ValueError):
-            tried.append(f"{model}: empty answer")
-            continue
-        if not out.strip():
-            tried.append(f"{model}: no text ({cand.get('finishReason', '?')})")
-            continue
-        return out
-    LAST_FAILURE["detail"] = "; ".join(tried) or "no model tried"
-    print("[report] gemini failed:", LAST_FAILURE["detail"])
-    raise ReportError("Couldn't read your report just now. Try again in a minute, or type your score.")
-
-
 def _claude_text(pdf_bytes):
     """Claude reads the report: its text when the PDF has a text layer, otherwise the PDF."""
     model = os.getenv("CLAUDE_REPORT_MODEL") or os.getenv("CLAUDE_MODEL") or "claude-sonnet-5-5"
@@ -267,20 +198,7 @@ def read(pdf_bytes):
     which = reader()
     if not which:
         raise ReportError("Reading reports isn't switched on yet. Type your score instead.")
-    if which == "gemini":
-        return _parse(_gemini_text(pdf_bytes))
-    try:
-        return _parse(_claude_text(pdf_bytes))
-    except ReportError:
-        # Claude is down or busy: let Gemini try, if it's set up
-        if os.getenv("GEMINI_API_KEY") and (os.getenv("REPORT_AI") or "").lower() == "gemini":
-            first = LAST_FAILURE["detail"]
-            try:
-                return _parse(_gemini_text(pdf_bytes))
-            except ReportError:
-                LAST_FAILURE["detail"] = f"Claude: {first} | Gemini: {LAST_FAILURE['detail']}"
-                raise
-        raise
+    return _parse(_claude_text(pdf_bytes))
 
 
 def _parse(text):

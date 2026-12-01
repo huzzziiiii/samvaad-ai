@@ -1,7 +1,6 @@
 """Ritu, the loan advisor inside the Credwise app.
 
 Which AI answers is one setting (AI_PROVIDER):
-  gemini  -> Google Gemini (GEMINI_API_KEY, model GEMINI_MODEL)
   claude  -> Anthropic Claude (ANTHROPIC_API_KEY, model CLAUDE_MODEL)
   sarvam  -> Sarvam sarvam-105b (SARVAM_API_KEY)
   auto    -> the first one that has a key, in that order (default)
@@ -64,13 +63,12 @@ VOICE_NOTE = ("\nThis reply will be read aloud. Write every amount and number in
 def provider():
     choice = (os.getenv("AI_PROVIDER") or "auto").lower()
     keys = {
-        "gemini": os.getenv("GEMINI_API_KEY"),
         "claude": os.getenv("ANTHROPIC_API_KEY"),
         "sarvam": os.getenv("SARVAM_API_KEY"),
     }
     if choice in keys:
         return choice if keys[choice] else "none"
-    for name in ("gemini", "claude", "sarvam"):
+    for name in ("claude", "sarvam"):
         if keys[name]:
             return name
     return "none"
@@ -79,7 +77,6 @@ def provider():
 def provider_label():
     p = provider()
     return {
-        "gemini": f"Gemini ({os.getenv('GEMINI_MODEL') or 'gemini-3.8-flash'})",
         "claude": f"Claude ({os.getenv('CLAUDE_MODEL') or 'claude-sonnet-5-5'})",
         "sarvam": "Sarvam (sarvam-105b)",
         "none": "No AI key set (answers from the app's numbers only)",
@@ -98,51 +95,6 @@ def _api_message(r):
         return str(err.get("message") if isinstance(err, dict) else err or d)[:240]
     except Exception:
         return r.text[:240]
-
-
-GEMINI_FALLBACKS = ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
-
-
-def _gemini(system, history, message):
-    """Ask Gemini. If a model is overloaded (503/500/429), try the next stable one."""
-    first = os.getenv("GEMINI_MODEL") or GEMINI_FALLBACKS[0]
-    models = [first] + [m for m in GEMINI_FALLBACKS if m != first]
-    while history and history[0]["role"] == "assistant":  # Gemini wants the user to speak first
-        history = history[1:]
-    contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
-                for m in history]
-    contents.append({"role": "user", "parts": [{"text": message}]})
-    body = {
-        "systemInstruction": {"parts": [{"text": system}]},
-        "contents": contents,
-        "generationConfig": {"temperature": 0.4, "maxOutputTokens": 700},
-    }
-    errors = []
-    for model in models:
-        try:
-            r = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"], "Content-Type": "application/json"},
-                json=body, timeout=12,
-            )
-        except requests.RequestException as exc:
-            errors.append(f"{model}: {type(exc).__name__}")
-            continue
-        if r.status_code in (429, 500, 502, 503, 504, 404):
-            errors.append(f"{model}: {r.status_code} {_api_message(r)[:90]}")
-            continue  # busy or not available: try the next model
-        if r.status_code >= 400:
-            raise AdvisorError(f"Gemini returned an error ({r.status_code}): {_api_message(r)}")
-        data = r.json()
-        try:
-            parts = data["candidates"][0]["content"]["parts"]
-            text = "".join(p.get("text", "") for p in parts).strip()
-        except (KeyError, IndexError):
-            errors.append(f"{model}: no answer")
-            continue
-        if text:
-            return text
-    raise AdvisorError("All Gemini models were busy: " + " | ".join(errors))
 
 
 def _claude(system, history, message):
@@ -321,7 +273,7 @@ def ask(message, history, profile, loans, offers, voice=False):
     p = provider()
     if p == "none":
         return rules_reply(context, message), "rules"
-    fn = {"gemini": _gemini, "claude": _claude, "sarvam": _sarvam}[p]
+    fn = {"claude": _claude, "sarvam": _sarvam}[p]
     try:
         reply = fn(system, history, message)
     except Exception as exc:
@@ -338,7 +290,7 @@ def check():
     p = provider()
     if p == "none":
         return {"provider": provider_label(), "ok": False, "error": "No AI key is set, so Ritu answers from the app's numbers only."}
-    fn = {"gemini": _gemini, "claude": _claude, "sarvam": _sarvam}[p]
+    fn = {"claude": _claude, "sarvam": _sarvam}[p]
     try:
         reply = fn("Reply with the single word: ready", [], "Are you ready?")
         return {"provider": provider_label(), "ok": bool(reply), "reply": (reply or "")[:80]}
