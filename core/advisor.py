@@ -189,6 +189,8 @@ def build_context(profile, loans, offers):
             "likely_rate_from": pct(b["best_rate"]),
             "emi_now_to_new": f"{L.inr(b['emi_now'])} to {L.inr(b['emi_new'])} a month",
             "net_saving_after_fees": L.inr(b["net_saving"]),
+            "meets_bank_lending_policy": ([c["text"] for c in b.get("policy_checks", [])]
+                                          if b.get("policy_match") else "not checked / not met"),
             "loans_it_takes": [f"{L.LOAN_TYPES[x['type']]} ({x['lender'] or 'lender not given'})" for x in b["loans"]],
         } for b in banks] or "no partner bank saves money after fees right now",
         "fresh_personal_loan_room": ({

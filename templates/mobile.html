@@ -35,7 +35,12 @@
     </header>
 
     <form class="flow" id="id-form" novalidate>
-      <h1 class="ask">What's your phone number or email?</h1>
+      <div class="auth-switch" role="tablist" aria-label="Sign in or sign up">
+        <button type="button" role="tab" id="tab-signin" aria-selected="true" class="on">Sign in</button>
+        <button type="button" role="tab" id="tab-signup" aria-selected="false">Sign up</button>
+      </div>
+      <h1 class="ask id-title" id="id-title">Welcome back</h1>
+      <p class="who id-sub" id="id-sub">Sign in with your phone number or email</p>
 
       <label class="input-wrap">
         <span class="sr">Phone number or email</span>

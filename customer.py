@@ -195,7 +195,9 @@ def auth_config():
 @bp.route("/auth/session", methods=["POST"])
 def auth_session():
     payload = request.get_json(silent=True) or {}
-    if limits.too_fast("auth:" + limits.client_ip(request), 20, 600):
+    # Generous per-IP cap: Jio/Airtel and office Wi-Fi put many people behind one IP.
+    # Passwords and SMS codes are checked by Supabase (with its own limits), not here.
+    if limits.too_fast("auth:" + limits.client_ip(request), 200, 600):
         return jsonify({"error": "Too many sign-in attempts. Wait a few minutes and try again."}), 429
     m = auth.mode()
     if m == "off":

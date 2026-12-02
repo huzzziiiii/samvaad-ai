@@ -43,6 +43,11 @@ body {
 .back:active { background: var(--fill); }
 
 .flow { display: flex; flex-direction: column; flex: 1; padding-top: 18px; }
+.auth-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 22px; border-radius: 14px; background: var(--fill); }
+.auth-switch button { padding: 11px 0; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 15.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.flow .id-title { margin-bottom: 6px; }
+.flow .id-sub { margin: 0 0 20px; }
+.auth-switch button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 .ask { font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 22px; }
 .who { margin: -14px 0 22px; color: var(--ink-2); font-size: 15px; }
 
@@ -704,6 +709,9 @@ button.act:active { background: var(--fill); }
 .bk-nums b { display: block; margin-top: 2px; font-size: 16px; }
 .bk-nums i { display: block; margin-top: 2px; font-style: normal; font-size: 12.5px; color: var(--brand-dark); font-weight: 600; }
 .bk-save { color: var(--brand); font-size: 19px !important; }
+.bk-policy { list-style: none; margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid var(--line); font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+.bk-policy .ok { color: var(--brand-dark); font-weight: 600; }
+.bk-policy .perk { color: var(--ink); }
 .bk-loans { margin: 12px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
 .bk .btn-small { margin-top: 12px; }
 .btn-ghost { background: #fff; color: var(--brand); border: 1.5px solid var(--brand); }

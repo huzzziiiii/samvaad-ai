@@ -76,7 +76,17 @@
     history_ = ["screen-id"]; show("screen-id"); window.scrollTo(0, 0);
   }
 
-  var userId = "";
+  var userId = "", wantNew = false;
+  function setAuthTab(isNew) {
+    wantNew = isNew;
+    $("tab-signin").classList.toggle("on", !isNew); $("tab-signin").setAttribute("aria-selected", String(!isNew));
+    $("tab-signup").classList.toggle("on", isNew); $("tab-signup").setAttribute("aria-selected", String(isNew));
+    $("id-title").textContent = isNew ? "Create your account" : "Welcome back";
+    $("id-sub").textContent = isNew ? "Sign up with your phone number or email" : "Sign in with your phone number or email";
+    $("id-err").textContent = "";
+  }
+  $("tab-signin").addEventListener("click", function () { setAuthTab(false); });
+  $("tab-signup").addEventListener("click", function () { setAuthTab(true); });
   $("id-form").addEventListener("submit", function (e) {
     e.preventDefault();
     var v = $("id-input").value.trim();
@@ -92,7 +102,7 @@
     if (!isEmail) { $("id-err").textContent = "Enter a valid email address."; return; }
     $("id-err").textContent = "";
     userId = v.toLowerCase();
-    setNew(false);
+    setNew(wantNew);
     $("pass-who").textContent = userId;
     show("screen-pass");
     $("pass-input").focus();
@@ -111,7 +121,7 @@
     $("switch-new").textContent = on ? "Already have an account? Log in" : "New here? Create an account";
     $("pass-err").textContent = "";
   }
-  $("switch-new").addEventListener("click", function () { setNew(!creating); });
+  $("switch-new").addEventListener("click", function () { setNew(!creating); setAuthTab(creating); });
   $("show-pass").addEventListener("click", function () {
     var p = $("pass-input");
     p.type = p.type === "password" ? "text" : "password";
@@ -204,9 +214,14 @@
         if (res.error) {
           var m = res.error.message || "";
           if (/invalid login/i.test(m)) throw new Error("That email and password don't match. New here? Create an account.");
-          if (/already registered/i.test(m)) throw new Error("You already have an account. Log in instead.");
+          if (/already registered|already exists/i.test(m)) throw alreadyHave();
           throw new Error(m || "Couldn't sign you in.");
         }
+        // With email confirmation on, Supabase doesn't report a taken email as an
+        // error (so nobody can probe for accounts): it returns a user with no
+        // identities and creates nothing. One email = one account.
+        var u = res.data && res.data.user;
+        if (creating && u && Array.isArray(u.identities) && !u.identities.length) throw alreadyHave();
         var s = res.data && res.data.session;
         if (!s) throw new Error("Check your email for a confirmation link, then log in here.");
         return startSession({ access_token: s.access_token, name: name });
@@ -214,6 +229,10 @@
     }
     p.catch(function (err) { $("pass-err").textContent = err.message; }).finally(function () { busy(btn, false); });
   });
+  function alreadyHave() {
+    setNew(false); setAuthTab(false);           // switch this screen to Log in for them
+    return new Error("An account with " + userId + " already exists. Enter its password to log in, or tap Forgot password.");
+  }
 
   // ------------------------------------------------------ forgot password
   // Talks to Supabase Auth directly (no PKCE), so the link in the email works
@@ -1559,8 +1578,18 @@
       var nm = el("div"); nm.appendChild(el("b", null, b.bank));
       nm.appendChild(el("span", null, "From " + pct(b.best_rate) + " a year"));
       head.appendChild(nm);
-      if (i === 0) head.appendChild(el("span", "bk-badge", "Best for you"));
+      if (b.policy_match) head.appendChild(el("span", "bk-badge", "Policy match"));
+      else if (i === 0) head.appendChild(el("span", "bk-badge", "Best for you"));
       li.appendChild(head);
+      if (b.policy_match && b.policy_checks) {
+        var pc = el("ul", "bk-policy");
+        b.policy_checks.forEach(function (c) {
+          pc.appendChild(el("li", c.ok ? "ok" : "check", (c.ok ? "✓ " : "To confirm: ") + c.text));
+        });
+        (b.policy_perks || []).forEach(function (t) { pc.appendChild(el("li", "perk", "★ " + t)); });
+        (b.policy_notes || []).forEach(function (t) { pc.appendChild(el("li", "check", "Note: " + t)); });
+        li.appendChild(pc);
+      }
       var nums = el("div", "bk-nums");
       var e1 = el("div"); e1.appendChild(el("span", null, "EMI")); e1.appendChild(el("b", null, inr(b.emi_now) + " → " + inr(b.emi_new)));
       e1.appendChild(el("i", null, b.emi_saving > 0 ? inr(b.emi_saving) + " less a month" : "same EMI, less interest"));

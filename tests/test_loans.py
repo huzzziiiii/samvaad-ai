@@ -76,6 +76,124 @@ def test_eligibility_uses_foir():
     assert L.eligibility(10000, loans, offers)["emi_room"] == 0
 
 
+def _pl(amount, rate, months, kind="personal"):
+    return L.clean_loan({"type": kind, "outstanding": amount, "rate": rate, "emi": round(L.emi(amount, rate, months))})
+
+
+AXIS_TEST_OFFERS = [
+    {"id": "axis", "name": "Axis Bank", "product": "personal", "rate_min": 10.5, "rate_max": 12, "processing_fee_pct": 1, "max_tenure_months": 84},
+    {"id": "a", "name": "Bank A", "product": "personal", "rate_min": 9.9, "rate_max": 11, "processing_fee_pct": 1, "max_tenure_months": 84},
+]
+
+
+def test_axis_first_when_profile_matches_policy():
+    loans = [_pl(600000, 16, 60), _pl(400000, 15, 48), _pl(250000, 16, 36),
+             _pl(200000, 9, 12, "gold")]                       # gold EMI is not counted by Axis
+    profile = {"salary": 100000, "cibil_score": 780}
+    banks = L.best_banks(loans, AXIS_TEST_OFFERS, profile)
+    assert banks[0]["bank"] == "Axis Bank" and banks[0]["policy_match"], banks[0].get("policy_checks")
+    assert banks[1]["bank"] == "Bank A"                         # cheaper, but Axis policy wins the top spot
+    assert banks[0]["policy_tenure_months"] == 84               # under 50L and salary 75K+
+    assert all(m["tenure_months"] <= 84 for m in banks[0]["loans"])
+
+
+def test_axis_not_first_when_policy_fails():
+    loans = [_pl(600000, 16, 60), _pl(400000, 15, 48), _pl(250000, 16, 36)]
+    low_salary = L.best_banks(loans, AXIS_TEST_OFFERS, {"salary": 25000, "cibil_score": 780})
+    assert not any(b["policy_match"] for b in low_salary)
+    assert low_salary[0]["bank"] == "Bank A"
+    small = L.best_banks([_pl(300000, 16, 60)], AXIS_TEST_OFFERS, {"salary": 100000, "cibil_score": 780})
+    assert not any(b["policy_match"] for b in small)            # policy is for loans above ₹10 lakh
+    no_salary = L.best_banks(loans, AXIS_TEST_OFFERS, {"cibil_score": 780})
+    assert not any(b["policy_match"] for b in no_salary)
+    # FOIR: a big home loan EMI that stays leaves no room under 70%
+    heavy = loans + [L.clean_loan({"type": "home", "outstanding": 3000000, "rate": 8.5, "emi": 26000})]
+    tight = L.best_banks(heavy, AXIS_TEST_OFFERS, {"salary": 50000, "cibil_score": 780})
+    axis = next(b for b in tight if b["bank"] == "Axis Bank")
+    assert not axis["policy_match"] and axis["foir_after"] > 70
+
+
+def test_axis_card_moved_means_65pct_foir_and_5_years():
+    loans = [_pl(600000, 16, 60), _pl(400000, 15, 48),
+             L.clean_loan({"type": "credit_card", "outstanding": 150000, "rate": 36, "emi": 7500})]
+    banks = L.best_banks(loans, AXIS_TEST_OFFERS, {"salary": 100000, "cibil_score": 780})
+    axis = banks[0]
+    assert axis["bank"] == "Axis Bank" and axis["policy_match"]
+    assert axis["policy_tenure_months"] == 60
+    assert any("65%" in c["text"] for c in axis["policy_checks"])
+
+
+def test_axis_moves_at_most_5_personal_loans():
+    loans = [_pl(250000, 16, 48) for _ in range(7)]
+    axis = next(b for b in L.best_banks(loans, AXIS_TEST_OFFERS, {"salary": 150000, "cibil_score": 780})
+                if b["bank"] == "Axis Bank")
+    assert len(axis["loans"]) == 5
+
+
+def _offer(name, rate=10.5):
+    return {"id": name.split()[0].lower(), "name": name, "product": "personal", "rate_min": rate,
+            "rate_max": rate + 1.5, "processing_fee_pct": 1, "max_tenure_months": 84}
+
+
+def _policy_entry(loans, offers, profile, bank):
+    return next(b for b in L.best_banks(loans, offers, profile, limit=20) if b["bank"] == bank)
+
+
+def test_every_policy_bank_has_valid_rules():
+    for p in L.BANK_POLICIES:
+        assert p["tiers"] and p["min_salary"] and 0 < p["foir"] <= 0.7 and p["max_personal"], p["bank"]
+        assert L.policy_for(p["bank"]) is p
+    assert L.policy_for("HDFC Bank")["bank"] != L.policy_for("IDFC FIRST Bank")["bank"]
+
+
+def test_kotak_indusind_hdfc_never_move_credit_cards():
+    loans = [_pl(700000, 16, 60), _pl(500000, 15, 48),
+             L.clean_loan({"type": "credit_card", "lender": "SBI Card", "outstanding": 100000, "rate": 36, "emi": 5000})]
+    offers = [_offer("Kotak Mahindra Bank"), _offer("IndusInd Bank"), _offer("HDFC Bank")]
+    for bank in ("Kotak Mahindra Bank", "IndusInd Bank", "HDFC Bank"):
+        e = _policy_entry(loans, offers, {"salary": 120000, "cibil_score": 780}, bank)
+        assert all(m["type"] != "credit_card" for m in e["loans"]), bank
+        assert e["policy_match"], (bank, e["policy_checks"])
+
+
+def test_hdfc_needs_35k_salary_and_moves_3_loans_at_most():
+    loans = [_pl(400000, 16, 48) for _ in range(5)]
+    offers = [_offer("HDFC Bank")]
+    e = _policy_entry(loans, offers, {"salary": 150000, "cibil_score": 780}, "HDFC Bank")
+    assert len(e["loans"]) == 3 and e["policy_tenure_months"] == 72     # below ₹2L salary: 6 years
+    assert e["policy_match"], e["policy_checks"]
+    rich = _policy_entry(loans, offers, {"salary": 250000, "cibil_score": 780}, "HDFC Bank")
+    assert rich["policy_tenure_months"] == 84                           # ₹2L+ salary: 7 years
+    poor = _policy_entry([_pl(600000, 16, 60), _pl(500000, 15, 60)], offers, {"salary": 32000, "cibil_score": 780}, "HDFC Bank")
+    assert not poor["policy_match"]
+
+
+def test_indusind_foir_between_65_and_70_is_to_confirm():
+    loans = [_pl(600000, 16, 60), _pl(500000, 15, 60),
+             L.clean_loan({"type": "home", "lender": "SBI", "outstanding": 2000000, "rate": 8.5, "emi": 17000})]
+    e = _policy_entry(loans, [_offer("IndusInd Bank")], {"salary": 60000, "cibil_score": 780}, "IndusInd Bank")
+    assert 65 < e["foir_after"] <= 70, e["foir_after"]
+    assert e["policy_match"] and any(c["ok"] is None and "own house" in c["text"] for c in e["policy_checks"])
+
+
+def test_idfc_lender_limit_and_card_transfer():
+    base = [_pl(600000, 16, 60), _pl(500000, 15, 60),
+            L.clean_loan({"type": "credit_card", "lender": "SBI Card", "outstanding": 100000, "rate": 36, "emi": 5000})]
+    e = _policy_entry(base, [_offer("IDFC FIRST Bank")], {"salary": 120000, "cibil_score": 780}, "IDFC FIRST Bank")
+    assert any(m["type"] == "credit_card" for m in e["loans"]) and e["policy_match"]
+    many = base + [L.clean_loan({"type": t, "lender": n, "outstanding": 200000, "rate": 8, "emi": 9000})
+                   for t, n in (("car", "Tata Capital"), ("home", "LIC Housing"), ("gold", "Muthoot"), ("two_wheeler", "Hero FinCorp"))]
+    e2 = _policy_entry(many, [_offer("IDFC FIRST Bank")], {"salary": 200000, "cibil_score": 780}, "IDFC FIRST Bank")
+    assert not e2["policy_match"]                                        # 4 other lenders left
+
+
+def test_matching_policy_banks_come_first_cheapest_saving_order():
+    loans = [_pl(700000, 16, 60), _pl(500000, 15, 48)]
+    offers = [_offer("Axis Bank", 11), _offer("HDFC Bank", 10.5), _offer("Some Other Bank", 9.5)]
+    banks = L.best_banks(loans, offers, {"salary": 120000, "cibil_score": 780})
+    assert [b["bank"] for b in banks] == ["HDFC Bank", "Axis Bank", "Some Other Bank"]
+
+
 def test_inr_grouping():
     assert L.inr(1234567) == "₹12,34,567"
     assert L.inr(999) == "₹999"

@@ -376,6 +376,314 @@ def likely_rate(offer, cibil_score=None):
     return round(rate, 2)
 
 
+def _age_cap(profile):
+    try:
+        age = profile.get("age")
+        return max(12, (RETIRE_AGE - int(age)) * 12) if age else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _move_loan(loan, offer, score, age_cap=None, tenure_cap=None):
+    """One loan moved to one bank offer, or None if it doesn't save money.
+
+    Keeps the remaining tenure, capped by the bank's maximum, the customer's age
+    and any bank-policy cap. Saving is after the bank's processing fee and the
+    current lender's foreclosure charge.
+    """
+    months = months_to_close(loan["outstanding"], loan["rate"], loan["emi"])
+    if not months:
+        return None
+    rate = likely_rate(offer, score)
+    if rate >= loan["rate"]:
+        return None
+    tenure = min(months, int(offer.get("max_tenure_months") or months))
+    for cap in (age_cap, tenure_cap):
+        if cap:
+            tenure = min(tenure, cap)
+    current_interest = interest_left(loan["outstanding"], loan["rate"], loan["emi"]) or 0
+    foreclosure = loan["outstanding"] * loan.get("foreclosure_pct", 0) / 100
+    new_emi = emi(loan["outstanding"], rate, tenure)
+    fee = loan["outstanding"] * float(offer.get("processing_fee_pct") or 0) / 100
+    net = current_interest - (new_emi * tenure - loan["outstanding"]) - fee - foreclosure
+    if net <= 0:
+        return None
+    return {
+        "loan_id": loan.get("id"),
+        "offer_id": offer.get("id"),
+        "type": loan["type"],
+        "lender": loan.get("lender", ""),
+        "outstanding": round(loan["outstanding"], 0),
+        "old_rate": loan["rate"],
+        "new_rate": rate,
+        "rate_range": [float(offer["rate_min"]), float(offer.get("rate_max") or offer["rate_min"])],
+        "old_emi": round(loan["emi"], 0),
+        "new_emi": round(new_emi, 0),
+        "tenure_months": tenure,
+        "fees": round(fee + foreclosure, 0),
+        "net_saving": round(net, 0),
+    }
+
+
+# ------------------------------------------------------- bank policies
+#
+# Lending rules our partner banks have shared with us (balance transfer of
+# loans above ₹10 lakh). When a customer's profile (CIBIL loans + salary)
+# meets every rule of a bank, that bank is shown FIRST. Salaries are monthly
+# take-home, amounts in rupees.
+#
+# Fields
+#   match            partner bank whose name contains this (lower case)
+#   tiers            (max loan amount, min salary, tenure in months): the
+#                    customer gets the longest tenure of any tier they meet
+#   soft_max_amount  above this (up to the top tier) the bank decides case by case
+#   foir             all EMIs after the move within this share of salary
+#   foir_own_house   higher FOIR allowed only if the customer owns their home
+#   card_bt          can credit cards be moved too?
+#   card_foir / card_tenure   tighter limits when a card is moved
+#   card_obligation_pct / gold_obligation_pct   a card / gold loan the customer
+#                    keeps counts as this % of its balance a month (0 = not counted)
+#   max_personal / max_transfers   how many loans can be moved
+#   min_emis_paid    EMIs paid on each loan before it can be moved
+#   max_other_lenders  most lenders the customer may still have after the move
+#   address_proof    what the bank may ask for (shown as "to confirm")
+#   perks / notes    shown on the bank's card
+
+LAKH, CRORE = 1_00_000, 1_00_00_000
+
+BANK_POLICIES = [
+    {
+        "bank": "Axis Bank", "match": "axis",
+        "min_salary": 30_000,
+        "tiers": [(50 * LAKH, 75_000, 84), (50 * LAKH, 30_000, 60), (70 * LAKH, 3 * LAKH, 60)],
+        "foir": 0.70,
+        "card_bt": True, "card_foir": 0.65, "card_tenure": 60,
+        "card_note": "Credit card must not be converted to EMI",
+        "card_obligation_pct": 4.0, "gold_obligation_pct": 0.0,
+        "max_personal": 5, "max_transfers": 6,
+        "min_emis_paid": 6,
+        "address_proof": "Address proof may be asked (DL, passport, Aadhaar or voter ID)",
+        "perks": ["No lock-in for balance transfer",
+                  "Part-payment up to 25% free once a year after 12 EMIs",
+                  "Zero foreclosure charge after 12 EMIs (own funds)",
+                  "Bonus is added to your income"],
+    },
+    {
+        "bank": "Kotak Mahindra Bank", "match": "kotak",
+        "min_salary": 30_000,
+        "tiers": [(50 * LAKH, 30_000, 72), (1 * CRORE, 3 * LAKH, 72)],
+        "foir": 0.70,
+        "card_bt": False,
+        "card_obligation_pct": 5.0, "gold_obligation_pct": 1.0,
+        "max_personal": 5,
+        "min_emis_paid": 3,
+        "address_proof": "Address proof needed (rental agreement, HR letter, bank statement or Aadhaar)",
+        "perks": ["No lock-in for balance transfer", "Bonus is added to your income",
+                  "Other sources of income can be added"],
+        "notes": ["No part-payment option"],
+    },
+    {
+        "bank": "IndusInd Bank", "match": "indus",
+        "min_salary": 30_000,
+        "tiers": [(50 * LAKH, 30_000, 84), (1 * CRORE, 3 * LAKH, 84)],
+        "foir": 0.65, "foir_own_house": 0.70,
+        "card_bt": False,
+        "card_obligation_pct": 5.0, "gold_obligation_pct": 1.0,
+        "max_personal": 5,
+        "min_emis_paid": 3,
+        "address_proof": "Address proof may be asked (rental agreement, HR letter, bank statement or Aadhaar)",
+        "perks": ["No lock-in for balance transfer",
+                  "Zero foreclosure charge after 12 EMIs (own funds)",
+                  "Bonus is added to your income"],
+        "notes": ["No part-payment option"],
+    },
+    {
+        "bank": "HDFC Bank", "match": "hdfc",
+        "min_salary": 35_000,
+        "tiers": [(50 * LAKH, 35_000, 72), (50 * LAKH, 2 * LAKH, 84), (1 * CRORE, 3 * LAKH, 84)],
+        "foir": 0.70,
+        "card_bt": False,
+        "card_obligation_pct": 5.0, "gold_obligation_pct": 1.0,
+        "max_personal": 3,
+        "min_emis_paid": 3,
+        "perks": ["No address proof needed",
+                  "No lock-in for balance transfer",
+                  "Part-payment up to 25% free after 12 EMIs (twice)",
+                  "Zero foreclosure charge after 12 EMIs (own funds)",
+                  "Bonus is added to your income"],
+    },
+    {
+        "bank": "IDFC FIRST Bank", "match": "idfc",
+        "min_salary": 30_000,
+        "tiers": [(50 * LAKH, 30_000, 60), (50 * LAKH, 1 * LAKH, 84)],
+        "soft_max_amount": 40 * LAKH,
+        "foir": 0.70,
+        "card_bt": True,
+        "card_obligation_pct": 5.0, "gold_obligation_pct": 1.5,
+        "max_personal": 5,
+        "min_emis_paid": 6,
+        "max_other_lenders": 3,
+        "address_proof": "Address proof needed (rental agreement, HR letter, bank statement or Aadhaar)",
+        "perks": ["Credit cards can be moved, even if converted to EMI"],
+        "notes": ["9-month lock-in after the transfer", "No part-payment option", "Bonus isn't counted as income"],
+    },
+]
+
+
+def policy_for(bank_name):
+    name = (bank_name or "").lower()
+    return next((p for p in BANK_POLICIES if p["match"] in name), None)
+
+
+def policy_obligation(loan, policy):
+    """What a loan the customer keeps counts for in the bank's FOIR."""
+    if loan["type"] == "gold":
+        return loan["outstanding"] * policy.get("gold_obligation_pct", 0) / 100
+    if loan["type"] == "credit_card":
+        return loan["outstanding"] * policy.get("card_obligation_pct", 5) / 100
+    return loan["emi"]
+
+
+def apply_policy(policy, offers, loans, profile):
+    """This bank's plan for the customer under its own lending policy.
+
+    Picks the loans the bank can take over (most saving first, within its
+    limits on which and how many loans), caps the tenure the way the policy
+    says, then checks every rule. Returns None if the bank saves nothing;
+    otherwise a best_banks entry with `policy_match` and `policy_checks`.
+    A check is ok=True (met), False (not met) or None (to confirm with the bank).
+    """
+    profile = profile or {}
+    salary = float(profile.get("salary") or 0)
+    score = profile.get("cibil_score")
+    age_cap = _age_cap(profile)
+    bank_offers = [o for o in offers if policy["match"] in (o.get("name") or "").lower()]
+    if not bank_offers:
+        return None
+    longest = max(t[2] for t in policy["tiers"])
+
+    def best_move(loan, cap):
+        moves = [m for m in (_move_loan(loan, o, score, age_cap, cap) for o in bank_offers if offer_fits(o, loan["type"])) if m]
+        return max(moves, key=lambda m: m["net_saving"]) if moves else None
+
+    # 1. Which loans: highest saving first, within the bank's limits.
+    first = sorted(((l, best_move(l, longest)) for l in loans
+                    if policy["card_bt"] or l["type"] != "credit_card"),
+                   key=lambda x: -(x[1] or {}).get("net_saving", 0))
+    chosen, n_personal, skipped = [], 0, 0
+    for loan, move in first:
+        if not move:
+            continue
+        is_pl = loan["type"] != "credit_card"
+        if ((policy.get("max_transfers") and len(chosen) >= policy["max_transfers"])
+                or (is_pl and n_personal >= policy["max_personal"])):
+            skipped += 1
+            continue
+        chosen.append(loan)
+        n_personal += is_pl
+    if not chosen:
+        return None
+
+    amount = sum(l["outstanding"] for l in chosen)
+    has_card = any(l["type"] == "credit_card" for l in chosen)
+
+    # 2. Tenure: the longest tier the customer meets for this amount and salary.
+    tiers = [t for t in policy["tiers"] if amount <= t[0] and salary >= t[1]]
+    cap = max((t[2] for t in tiers), default=min(t[2] for t in policy["tiers"]))
+    if has_card and policy.get("card_tenure"):
+        cap = min(cap, policy["card_tenure"])
+    paired = [(l, best_move(l, cap)) for l in chosen]
+    moves = [m for _, m in paired if m]
+    if not moves:
+        return None
+    moved = [l for l, m in paired if m]
+    moved_ids = {id(l) for l in moved}
+    kept = [l for l in loans if id(l) not in moved_ids]
+
+    # 3. FOIR after the move: the loans kept (counted the bank's way) + the new EMIs.
+    foir_limit = policy["card_foir"] if has_card and policy.get("card_foir") else policy["foir"]
+    obligations = sum(policy_obligation(l, policy) for l in kept) + sum(m["new_emi"] for m in moves)
+    foir = obligations / salary if salary else None
+
+    checks = []
+
+    def check(ok, text):
+        checks.append({"ok": ok, "text": text})
+
+    name = policy["bank"]
+    if not salary:
+        check(False, f"Add your monthly take-home salary to check {name}")
+    else:
+        check(salary >= policy["min_salary"], f"Salary {inr(salary)} a month (needs above {inr(policy['min_salary'])})")
+    check(amount >= 10 * LAKH, f"Loan amount {inr(amount)} (policy is for above {inr(10 * LAKH)})")
+    top = max(t[0] for t in policy["tiers"])
+    if amount > top:
+        check(False, f"{name} funds at most {inr(top)}")
+    elif not tiers:
+        need = min(t[1] for t in policy["tiers"] if amount <= t[0])
+        check(False, f"A loan of {inr(amount)} needs salary {inr(need)}+ a month")
+    elif policy.get("soft_max_amount") and amount > policy["soft_max_amount"]:
+        check(None, f"Above {inr(policy['soft_max_amount'])} is case by case (max {inr(top)})")
+    if foir is not None:
+        pct_now, pct_max = round(foir * 100), round(foir_limit * 100)
+        if foir <= foir_limit:
+            check(True, f"EMIs after the move {pct_now}% of salary (max {pct_max}%)")
+        elif policy.get("foir_own_house") and foir <= policy["foir_own_house"]:
+            check(None, f"EMIs after the move {pct_now}% of salary: allowed only if you live in your own house")
+        else:
+            check(False, f"EMIs after the move {pct_now}% of salary (max {pct_max}%)")
+    count = f"{len(moves)} loan{'s' if len(moves) != 1 else ''} moved (up to {policy['max_personal']} personal loans"
+    count += f", {policy['max_transfers']} in all)" if policy.get("max_transfers") else ")"
+    if skipped:
+        count += f", {skipped} left as is"
+    if not policy["card_bt"] and any(l["type"] == "credit_card" for l in loans):
+        count += "; credit cards stay with you"
+    check(True, count)
+    if policy.get("max_other_lenders"):
+        lenders = {(l.get("lender") or "").strip().lower() or f"#{i}" for i, l in enumerate(kept)}
+        check(len(lenders) <= policy["max_other_lenders"],
+              f"{len(lenders)} other lender{'s' if len(lenders) != 1 else ''} after the move "
+              f"(max {policy['max_other_lenders']}: {name} must be at most your 4th lender)")
+    check(None, f"Tenure up to {cap // 12} years; at least {policy['min_emis_paid']} EMIs paid on each loan moved")
+    if has_card and policy.get("card_note"):
+        check(None, policy["card_note"])
+    if policy.get("address_proof"):
+        check(None, policy["address_proof"])
+
+    entry = _bank_entry(name if len({o["name"] for o in bank_offers}) > 1 else bank_offers[0]["name"],
+                        moves, loans, salary)
+    entry.update(
+        policy_bank=name,
+        policy_match=all(c["ok"] is not False for c in checks),
+        policy_checks=checks,
+        policy_perks=policy.get("perks", []),
+        policy_notes=policy.get("notes", []),
+        policy_tenure_months=cap,
+        foir_after=round(foir * 100) if foir is not None else None,
+    )
+    return entry
+
+
+def _bank_entry(name, moves, loans, salary):
+    moves = sorted(moves, key=lambda x: -x["net_saving"])
+    emi_now = sum(x["old_emi"] for x in moves)
+    emi_new = sum(x["new_emi"] for x in moves)
+    total_emi = sum(l["emi"] for l in loans)
+    return {
+        "bank": name,
+        "loans": moves,
+        "bank_id": moves[0]["offer_id"],
+        "best_rate": min(x["new_rate"] for x in moves),
+        "emi_now": round(emi_now, 0),
+        "emi_new": round(emi_new, 0),
+        "emi_saving": round(emi_now - emi_new, 0),
+        "fees": round(sum(x["fees"] for x in moves), 0),
+        "net_saving": round(sum(x["net_saving"] for x in moves), 0),
+        "emi_to_salary_after": round((total_emi - emi_now + emi_new) / salary * 100) if salary else None,
+        "policy_match": False,
+    }
+
+
 def best_banks(loans, offers, profile=None, limit=5):
     """Banks ranked by how much they would save this customer across all their loans.
 
@@ -383,72 +691,30 @@ def best_banks(loans, offers, profile=None, limit=5):
     rate, keeping the remaining tenure (capped by the bank's maximum and by the
     customer's age). A loan is only counted if it saves money after the bank's
     processing fee and the current lender's foreclosure charge.
+
+    Banks with their own lending policy (BANK_POLICIES, e.g. Axis) are planned
+    under that policy instead, and go FIRST when the customer meets every rule.
     """
     profile = profile or {}
-    age = profile.get("age")
-    try:
-        age_cap = max(12, (RETIRE_AGE - int(age)) * 12) if age else None
-    except (TypeError, ValueError):
-        age_cap = None
+    age_cap = _age_cap(profile)
     score = profile.get("cibil_score")
     salary = float(profile.get("salary") or 0)
-    total_emi = sum(l["emi"] for l in loans)
 
-    banks = {}
+    banks, out = {}, []
+    for policy in BANK_POLICIES:
+        entry = apply_policy(policy, offers, loans, profile)
+        if entry:
+            out.append(entry)
     for loan in loans:
-        months = months_to_close(loan["outstanding"], loan["rate"], loan["emi"])
-        if not months:
-            continue
-        current_interest = interest_left(loan["outstanding"], loan["rate"], loan["emi"]) or 0
-        foreclosure = loan["outstanding"] * loan.get("foreclosure_pct", 0) / 100
         for offer in offers:
-            if not offer_fits(offer, loan["type"]):
+            if policy_for(offer.get("name")) or not offer_fits(offer, loan["type"]):
                 continue
-            rate = likely_rate(offer, score)
-            if rate >= loan["rate"]:
-                continue
-            tenure = min(months, int(offer.get("max_tenure_months") or months))
-            if age_cap:
-                tenure = min(tenure, age_cap)
-            new_emi = emi(loan["outstanding"], rate, tenure)
-            fee = loan["outstanding"] * float(offer.get("processing_fee_pct") or 0) / 100
-            net = current_interest - (new_emi * tenure - loan["outstanding"]) - fee - foreclosure
-            if net <= 0:
-                continue
-            b = banks.setdefault(offer["name"], {"bank": offer["name"], "loans": []})
-            b["loans"].append({
-                "loan_id": loan.get("id"),
-                "offer_id": offer.get("id"),
-                "type": loan["type"],
-                "lender": loan.get("lender", ""),
-                "outstanding": round(loan["outstanding"], 0),
-                "old_rate": loan["rate"],
-                "new_rate": rate,
-                "rate_range": [float(offer["rate_min"]), float(offer.get("rate_max") or offer["rate_min"])],
-                "old_emi": round(loan["emi"], 0),
-                "new_emi": round(new_emi, 0),
-                "tenure_months": tenure,
-                "fees": round(fee + foreclosure, 0),
-                "net_saving": round(net, 0),
-            })
+            move = _move_loan(loan, offer, score, age_cap)
+            if move:
+                banks.setdefault(offer["name"], []).append(move)
 
-    out = []
-    for b in banks.values():
-        b["loans"].sort(key=lambda x: -x["net_saving"])
-        emi_now = sum(x["old_emi"] for x in b["loans"])
-        emi_new = sum(x["new_emi"] for x in b["loans"])
-        b.update(
-            bank_id=b["loans"][0]["offer_id"],
-            best_rate=min(x["new_rate"] for x in b["loans"]),
-            emi_now=round(emi_now, 0),
-            emi_new=round(emi_new, 0),
-            emi_saving=round(emi_now - emi_new, 0),
-            fees=round(sum(x["fees"] for x in b["loans"]), 0),
-            net_saving=round(sum(x["net_saving"] for x in b["loans"]), 0),
-            emi_to_salary_after=round((total_emi - emi_now + emi_new) / salary * 100) if salary else None,
-        )
-        out.append(b)
-    out.sort(key=lambda b: (-b["net_saving"], -b["emi_saving"]))
+    out += [_bank_entry(name, moves, loans, salary) for name, moves in banks.items()]
+    out.sort(key=lambda b: (not b["policy_match"], -b["net_saving"], -b["emi_saving"]))
     return out[:limit]
 
 
