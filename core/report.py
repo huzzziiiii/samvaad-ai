@@ -166,7 +166,7 @@ def _claude_text(pdf_bytes):
         r = requests.post(
             "https://api.anthropic.com/v1/messages",
             headers=claude.headers(),
-            json={"model": model, "max_tokens": 6000, "temperature": 0,
+            json={"model": model, "max_tokens": 16000, "output_config": {"effort": "medium"},
                   "messages": [{"role": "user", "content": content}]},
             timeout=45,
         )

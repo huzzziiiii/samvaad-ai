@@ -104,7 +104,7 @@ def _claude(system, history, message):
     r = requests.post(
         "https://api.anthropic.com/v1/messages",
         headers=claude.headers(),
-        json={"model": model, "max_tokens": 700, "temperature": 0.4,
+        json={"model": model, "max_tokens": 2000, "output_config": {"effort": "low"},
               "system": [{"type": "text", "text": system}], "messages": msgs},
         timeout=TIMEOUT,
     )
