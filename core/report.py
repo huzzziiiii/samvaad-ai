@@ -18,7 +18,7 @@ import re
 
 import requests
 
-from core import loans as L
+from core import claude, loans as L
 
 MAX_BYTES = 4 * 1024 * 1024   # Vercel accepts request bodies up to about 4.5 MB
 
@@ -165,8 +165,7 @@ def _claude_text(pdf_bytes):
     try:
         r = requests.post(
             "https://api.anthropic.com/v1/messages",
-            headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01",
-                     "content-type": "application/json"},
+            headers=claude.headers(),
             json={"model": model, "max_tokens": 6000, "temperature": 0,
                   "messages": [{"role": "user", "content": content}]},
             timeout=45,

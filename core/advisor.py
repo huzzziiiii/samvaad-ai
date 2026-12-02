@@ -18,7 +18,7 @@ import re
 
 import requests
 
-from core import loans as L
+from core import claude, loans as L
 
 
 def pct(x):
@@ -103,8 +103,7 @@ def _claude(system, history, message):
     msgs.append({"role": "user", "content": message})
     r = requests.post(
         "https://api.anthropic.com/v1/messages",
-        headers={"x-api-key": os.environ["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01",
-                 "content-type": "application/json"},
+        headers=claude.headers(),
         json={"model": model, "max_tokens": 700, "temperature": 0.4,
               "system": [{"type": "text", "text": system}], "messages": msgs},
         timeout=TIMEOUT,
@@ -164,6 +163,7 @@ def build_context(profile, loans, offers):
     return {
         "monthly_take_home_salary": L.inr(salary) if salary else "not given",
         "cibil_score": (profile or {}).get("cibil_score") or "not given",
+        "cibil_report_uploaded": bool((profile or {}).get("cibil_report")),
         "summary": {
             "number_of_loans": ov["count"],
             "total_outstanding": L.inr(ov["total_outstanding"]),
@@ -210,9 +210,25 @@ def rules_reply(context, message=""):
     s = context["summary"]
     q = (message or "").lower()
     has = lambda *words: any(w in q for w in words)
+    if has("your name", "who are you", "kaun ho", "naam kya", "are you a bot", "are you human"):
+        return ("I'm Ritu, Credwise's loan advisor. I look at your loans and show you how to lower your EMI, "
+                "save interest and close them sooner. What would you like to know?")
     if s["number_of_loans"] == 0:
-        return ("Add your loans first, or upload your CIBIL report and I'll add them for you. "
-                "Then I can show you which bank gives you a lower rate and EMI, and how to close your loans sooner.")
+        score = context.get("cibil_score")
+        if context.get("cibil_report_uploaded"):
+            return ("I can see your CIBIL report was uploaded"
+                    + (f" (score {score})" if score and score != "not given" else "")
+                    + ", but no loans were added from it yet. Upload it again from the CIBIL card on the home screen "
+                    "and tap the Add loans button when they show up, or add your loans by hand under Loans. "
+                    "If it still doesn't work, tap Call us and our executive will add them for you.")
+        if has("cibil", "report", "score"):
+            return ("I don't see a CIBIL report on your account yet. Download it free from cibil.com, then upload the PDF "
+                    "from the CIBIL card on the home screen, and I'll add your loans from it.")
+        if re.search(r"\b(hi|hello|hey|hii+|namaste|namaskar)\b", q) and len(q) < 25:
+            return ("Hi! I'm Ritu. Upload your CIBIL report or add your loans, and I'll show you which bank "
+                    "can lower your EMI and how to close your loans sooner.")
+        return ("To answer that I need your loans. Upload your CIBIL report from the home screen and I'll add them "
+                "for you, or add them by hand under Loans. You can also tap Call us to talk to our executive.")
     n = s["number_of_loans"]
     banks = context.get("best_banks_for_you")
     plans = context["payoff_plans_highest_rate_first"]
