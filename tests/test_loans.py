@@ -194,6 +194,22 @@ def test_matching_policy_banks_come_first_cheapest_saving_order():
     assert [b["bank"] for b in banks] == ["HDFC Bank", "Axis Bank", "Some Other Bank"]
 
 
+def test_cibil_import_keeps_only_active_loans_and_cards():
+    from core import report
+    raw = {"score": 760, "accounts": [
+        {"type": "personal", "lender": "HDFC Bank", "outstanding": 300000, "emi": 9000, "status": "Active"},
+        {"type": "credit_card", "lender": "SBI Card", "outstanding": 45000, "status": "active"},
+        {"type": "personal", "lender": "Bajaj Finance", "outstanding": 120000, "status": "Closed"},
+        {"type": "car", "lender": "ICICI Bank", "outstanding": 50000, "status": "active", "closed_on": "Mar 2025"},
+        {"type": "personal", "lender": "Tata Capital", "outstanding": 80000, "status": "Settled"},
+        {"type": "credit_card", "lender": "Axis Bank", "outstanding": 20000, "status": "Written Off"},
+        {"type": "personal", "lender": "Kotak", "outstanding": 0, "status": "active"},
+        {"type": "home", "lender": "LIC Housing", "outstanding": 2500000, "emi": 22000, "closed_on": None},
+    ]}
+    kept = [a["lender"] for a in report._clean(raw)["accounts"]]
+    assert kept == ["HDFC Bank", "SBI Card", "LIC Housing"], kept
+
+
 def test_inr_grouping():
     assert L.inr(1234567) == "₹12,34,567"
     assert L.inr(999) == "₹999"

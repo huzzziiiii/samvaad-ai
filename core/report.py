@@ -36,13 +36,17 @@ Extract the data below and reply with ONE JSON object only, no other text.
       "outstanding": current balance in rupees as a number,
       "emi": EMI / instalment amount in rupees as a number, or null if not shown,
       "rate": interest rate % per year as a number, or null if not shown,
-      "opened": "Mon YYYY" or null
+      "opened": "Mon YYYY" or null,
+      "status": "active" | "closed" | "settled" | "written_off" | "other", from the account's status as printed,
+      "closed_on": "Mon YYYY" if the report shows a Date Closed for it, else null
     }
   ]
 }
 
 Rules:
-- Include ONLY accounts that are open/active with a current balance above zero. Skip closed, written-off-and-closed, and zero-balance accounts.
+- Include ONLY loans and credit cards that are ACTIVE (open) today with a current balance above zero.
+- Skip every account that is closed, has a Date Closed, is settled, written off, sold or transferred, or has a zero balance.
+  Reports list closed accounts too: check each account's status and Date Closed before including it.
 - Map account types: Personal Loan -> personal; Housing Loan / Property Loan -> home; Auto Loan / Used Car -> car;
   Two-Wheeler Loan -> two_wheeler; Credit Card -> credit_card; Education Loan -> education; Gold Loan -> gold;
   Business Loan -> business; Consumer Loan -> consumer; anything else -> other.
@@ -94,6 +98,20 @@ def unlock(data, password=None):
     return buf.getvalue()
 
 
+CLOSED_WORDS = ("closed", "settled", "written", "write-off", "writeoff", "sold", "transferred")
+
+
+def is_active(account):
+    """Only loans and cards that are still open reach the customer. Closed,
+    settled or written-off accounts, or any with a closed date, are dropped
+    even if the AI includes them by mistake."""
+    status = str(account.get("status") or "").strip().lower()
+    if any(w in status for w in CLOSED_WORDS):
+        return False
+    closed_on = str(account.get("closed_on") or "").strip().lower()
+    return closed_on in ("", "null", "none", "-", "na", "n/a")
+
+
 def _clean(raw):
     """Keep only the fields we use, as safe types."""
     def num(v):
@@ -115,7 +133,7 @@ def _clean(raw):
         date = None
     accounts = []
     for a in (raw.get("accounts") or [])[:25]:
-        if not isinstance(a, dict):
+        if not isinstance(a, dict) or not is_active(a):
             continue
         out = num(a.get("outstanding"))
         if not out:
