@@ -1549,6 +1549,107 @@
     var r = (D.requests || []).find(function (x) { return x.status === "done" && GUIDE_KINDS.indexOf(x.kind) >= 0; });
     openGuide(r ? r.kind : "balance_transfer", false);
   });
+  // ---- EMI calculator (same reducing-balance formula as core/loans.py)
+  var EMI_KINDS = {
+    home:     { label: "Home",     min: 100000, max: 50000000, step: 100000, amt: 3000000, rate: 8.5, yrs: 20, maxYrs: 30 },
+    personal: { label: "Personal", min: 50000,  max: 5000000,  step: 10000,  amt: 500000,  rate: 11,  yrs: 5,  maxYrs: 7 },
+    car:      { label: "Car",      min: 100000, max: 10000000, step: 50000,  amt: 800000,  rate: 9,   yrs: 5,  maxYrs: 8 }
+  };
+  var emiS = { kind: "personal", amt: 0, rate: 0, months: 0, inYears: true };
+  function emiOf(p, rate, n) {
+    var r = rate / 1200;
+    if (p <= 0 || n <= 0) return 0;
+    if (!r) return p / n;
+    var f = Math.pow(1 + r, n);
+    return p * r * f / (f - 1);
+  }
+  function shortInr(n) {
+    if (n >= 10000000) return "₹" + Math.round(n / 100000) / 100 + " Cr";
+    if (n >= 100000) return "₹" + Math.round(n / 1000) / 100 + "L";
+    return inr(n);
+  }
+  function emiClamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+  function emiSetup(kind) {
+    var k = EMI_KINDS[kind]; emiS.kind = kind;
+    document.querySelectorAll("[data-emi-kind]").forEach(function (b) {
+      var on = b.dataset.emiKind === kind; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on));
+    });
+    var a = $("emi-amt"); a.min = k.min; a.max = k.max; a.step = k.step;
+    $("emi-amt-lo").textContent = shortInr(k.min); $("emi-amt-hi").textContent = shortInr(k.max);
+    emiS.amt = k.amt; emiS.rate = k.rate; emiS.months = k.yrs * 12;
+    emiTenRange(); emiPaint(true);
+  }
+  function emiTenRange() {
+    var k = EMI_KINDS[emiS.kind], t = $("emi-ten");
+    $("emi-yr").classList.toggle("on", emiS.inYears); $("emi-mo").classList.toggle("on", !emiS.inYears);
+    if (emiS.inYears) { t.min = 1; t.max = k.maxYrs; t.step = 1; $("emi-ten-lo").textContent = "1 yr"; $("emi-ten-hi").textContent = k.maxYrs + " yrs"; }
+    else { t.min = 6; t.max = k.maxYrs * 12; t.step = 1; $("emi-ten-lo").textContent = "6 mo"; $("emi-ten-hi").textContent = k.maxYrs * 12 + " mo"; }
+  }
+  function emiPaint(syncBoxes) {
+    var k = EMI_KINDS[emiS.kind];
+    var p = emiS.amt, n = emiS.months, rate = emiS.rate;
+    $("emi-amt").value = emiClamp(p, k.min, k.max);
+    $("emi-rate").value = rate;
+    $("emi-ten").value = emiS.inYears ? Math.round(n / 12) : n;
+    if (syncBoxes) {
+      $("emi-amt-in").value = p ? fmt.format(p) : "";
+      $("emi-rate-in").value = rate ? String(rate) : "";
+      $("emi-ten-in").value = emiS.inYears ? String(Math.round(n / 12 * 10) / 10) : String(n);
+    }
+    var e = emiOf(p, rate, n), total = e * n, interest = Math.max(0, total - p);
+    $("emi-out").textContent = e ? inr(e) : "—";
+    $("emi-p").textContent = inr(p); $("emi-i").textContent = inr(interest); $("emi-t").textContent = inr(total);
+    var share = total ? Math.round(1000 * p / total) / 10 : 0;
+    $("emi-arc").setAttribute("stroke-dasharray", share + " " + (100 - share));
+    var body = $("emi-rows"); body.textContent = "";
+    var bal = p, r = rate / 1200;
+    for (var y = 1, m = 0; m < n; y++) {
+      var pp = 0, ii = 0;
+      for (var j = 0; j < 12 && m < n; j++, m++) {
+        var it = bal * r, pr = Math.min(bal, e - it);
+        ii += it; pp += pr; bal = Math.max(0, bal - pr);
+      }
+      var tr = el("tr");
+      [String(y), inr(pp), inr(ii), inr(bal)].forEach(function (t) { tr.appendChild(el("td", null, t)); });
+      body.appendChild(tr);
+    }
+  }
+  function openEmi() {
+    if (!emiS.amt) emiSetup("personal"); else emiPaint(true);
+    history_ = ["screen-home", "screen-emi"];
+    show("screen-emi"); window.scrollTo(0, 0);
+  }
+  $("svc-emi").addEventListener("click", openEmi);
+  document.querySelectorAll("[data-emi-kind]").forEach(function (b) {
+    b.addEventListener("click", function () { emiSetup(b.dataset.emiKind); });
+  });
+  $("emi-amt").addEventListener("input", function () { emiS.amt = Number(this.value); emiPaint(true); });
+  $("emi-rate").addEventListener("input", function () { emiS.rate = Number(this.value); emiPaint(true); });
+  $("emi-ten").addEventListener("input", function () { emiS.months = emiS.inYears ? Number(this.value) * 12 : Number(this.value); emiPaint(true); });
+  $("emi-amt-in").addEventListener("input", function () {
+    var v = Number(this.value.replace(/\D/g, "")) || 0;
+    this.value = v ? fmt.format(v) : "";
+    emiS.amt = Math.min(v, 100000000); emiPaint(false);
+  });
+  $("emi-rate-in").addEventListener("input", function () {
+    var v = parseFloat(this.value.replace(/[^\d.]/g, "")) || 0;
+    emiS.rate = Math.min(v, 60); emiPaint(false);
+  });
+  $("emi-ten-in").addEventListener("input", function () {
+    var v = parseFloat(this.value.replace(/[^\d.]/g, "")) || 0;
+    emiS.months = Math.min(600, Math.round(emiS.inYears ? v * 12 : v)); emiPaint(false);
+  });
+  ["emi-amt-in", "emi-rate-in", "emi-ten-in"].forEach(function (id) {
+    $(id).addEventListener("blur", function () { emiPaint(true); });   // tidy the typed value
+  });
+  $("emi-yr").addEventListener("click", function () { emiS.inYears = true; emiS.months = Math.max(12, Math.round(emiS.months / 12) * 12); emiTenRange(); emiPaint(true); });
+  $("emi-mo").addEventListener("click", function () { emiS.inYears = false; emiTenRange(); emiPaint(true); });
+  $("emi-go").addEventListener("click", function () {
+    openNlAmount(emiS.kind, EMI_KINDS[emiS.kind].label);
+    setAmount(emiS.amt);
+    history_ = ["screen-home", "screen-emi", "screen-nl-amount"];
+  });
+
   $("h-empty-add").addEventListener("click", function () { $("add-loan").click(); });
 
   // ---- wire the service tiles

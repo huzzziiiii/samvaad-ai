@@ -305,6 +305,7 @@
         <li><button class="svc" type="button" id="svc-cibil"><span class="tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 16a8 8 0 0116 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 16l4-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span class="svc-body"><b>CIBIL score</b><span>Check your score free and add your loans in one go.</span></span><svg class="pick-go" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
         <li><button class="svc" type="button" id="svc-add"><span class="tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span><span class="svc-body"><b>Add a loan</b><span>Type in a loan the report didn't show.</span></span><svg class="pick-go" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
         <li><button class="svc" type="button" id="svc-banks"><span class="tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 9l9-5 9 5M5 10v7M9.5 10v7M14.5 10v7M19 10v7M3 20h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="svc-body"><b>Compare banks</b><span>Rates and fees from every bank we work with.</span></span><svg class="pick-go" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
+        <li><button class="svc" type="button" id="svc-emi"><span class="tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 7h8M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span class="svc-body"><b>EMI calculator</b><span>Work out the EMI and total interest for any loan.</span></span><svg class="pick-go" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
         <li><button class="svc" type="button" id="svc-guide"><span class="tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 4h9l3 3v13H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 11h6M9 15h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><span class="svc-body"><b>After your loan is disbursed</b><span>What to do next, step by step.</span></span><svg class="pick-go" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
         <li><button class="svc" type="button" id="svc-ritu"><span class="tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M5 18.5V6.5A1.5 1.5 0 016.5 5h11A1.5 1.5 0 0119 6.5v8a1.5 1.5 0 01-1.5 1.5H8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="svc-body"><b>Ask Ritu</b><span>Questions about your loans, in English or Hindi.</span></span><svg class="pick-go" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
         <li><button class="svc" type="button" data-call><span class="tile-icon"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M7 4h3l1.5 4.5-2.2 1.5a11 11 0 005 5l1.5-2.2L20 14.5v3a2 2 0 01-2 2A15.5 15.5 0 015 6a2 2 0 012-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span><span class="svc-body"><b>Talk to an executive</b><span>Call or WhatsApp us, Monday to Saturday.</span></span><svg class="pick-go" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li>
@@ -693,6 +694,76 @@
       <span><b>Stuck on any step?</b><span>Call or WhatsApp your Credwise executive. We stay with you until your old loans are closed.</span></span>
     </div>
     <div class="dock"><button class="btn-main" type="button" data-call>Talk to your executive</button></div>
+  </main>
+
+  <!-- EMI calculator -->
+  <main class="screen flow-screen" id="screen-emi" data-screen hidden>
+    <header class="top bar-top">
+      <button class="back" type="button" data-back aria-label="Back">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="top-title">EMI calculator</span>
+    </header>
+
+    <div class="emi-kinds" role="tablist" aria-label="Loan type">
+      <button type="button" role="tab" data-emi-kind="home">Home</button>
+      <button type="button" role="tab" data-emi-kind="personal" class="on">Personal</button>
+      <button type="button" role="tab" data-emi-kind="car">Car</button>
+    </div>
+
+    <div class="emi-field">
+      <label for="emi-amt-in">Loan amount</label>
+      <span class="emi-box"><b>₹</b><input id="emi-amt-in" type="text" inputmode="numeric" autocomplete="off"></span>
+      <input id="emi-amt" type="range" aria-label="Loan amount">
+      <div class="emi-ends"><span id="emi-amt-lo"></span><span id="emi-amt-hi"></span></div>
+    </div>
+
+    <div class="emi-field">
+      <label for="emi-rate-in">Interest rate</label>
+      <span class="emi-box"><input id="emi-rate-in" type="text" inputmode="decimal" autocomplete="off"><i>% a year</i></span>
+      <input id="emi-rate" type="range" min="5" max="30" step="0.05" aria-label="Interest rate">
+      <div class="emi-ends"><span>5%</span><span>30%</span></div>
+    </div>
+
+    <div class="emi-field">
+      <label for="emi-ten-in">Loan tenure</label>
+      <span class="emi-box"><input id="emi-ten-in" type="text" inputmode="numeric" autocomplete="off">
+        <span class="emi-unit" role="group" aria-label="Tenure unit"><button type="button" id="emi-yr" class="on">Yr</button><button type="button" id="emi-mo">Mo</button></span></span>
+      <input id="emi-ten" type="range" aria-label="Loan tenure">
+      <div class="emi-ends"><span id="emi-ten-lo"></span><span id="emi-ten-hi"></span></div>
+    </div>
+
+    <section class="card emi-result" aria-live="polite">
+      <p class="label">Your monthly EMI</p>
+      <p class="emi-big" id="emi-out">—</p>
+      <div class="emi-split">
+        <svg viewBox="0 0 42 42" width="118" height="118" aria-hidden="true" class="emi-donut">
+          <circle cx="21" cy="21" r="15.9" fill="none" stroke="var(--tint-2)" stroke-width="6"/>
+          <circle id="emi-arc" cx="21" cy="21" r="15.9" fill="none" stroke="var(--brand)" stroke-width="6"
+                  stroke-dasharray="0 100" transform="rotate(-90 21 21)"/>
+        </svg>
+        <dl class="emi-rows">
+          <div><dt><i class="dot dot-p"></i>Principal</dt><dd id="emi-p">—</dd></div>
+          <div><dt><i class="dot dot-i"></i>Total interest</dt><dd id="emi-i">—</dd></div>
+          <div class="emi-total"><dt>Total you pay</dt><dd id="emi-t">—</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <details class="emi-sched">
+      <summary>Year-by-year repayment</summary>
+      <div class="emi-table-wrap">
+        <table>
+          <thead><tr><th>Year</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead>
+          <tbody id="emi-rows"></tbody>
+        </table>
+      </div>
+    </details>
+    <p class="fine-inline">EMI on reducing balance, the way banks calculate it. Processing fees and insurance are not included. The bank decides your final rate.</p>
+
+    <div class="dock">
+      <button class="btn-main" type="button" id="emi-go">See bank offers for this loan</button>
+    </div>
   </main>
 
   <!-- Banks and NBFCs Credwise works with -->

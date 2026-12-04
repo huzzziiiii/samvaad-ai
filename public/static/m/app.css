@@ -1022,3 +1022,40 @@ body { font-family: "Onest", -apple-system, "Segoe UI", Roboto, "Helvetica Neue"
 .otp-wrap input::placeholder { color: #d0d6d2; }
 .otp-links { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; }
 .otp-links .btn-link:disabled { color: #9aa79f; }
+
+/* ---- EMI calculator */
+.emi-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin: 6px 0 18px; border-radius: 14px; background: var(--fill); }
+.emi-kinds button { padding: 10px 0; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.emi-kinds button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.emi-field { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; margin-bottom: 18px; }
+.emi-field > label { font-size: 15px; font-weight: 600; }
+.emi-box { display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 6px 10px; border-radius: 10px; background: var(--tint); color: var(--brand-dark); font-weight: 700; }
+.emi-box input { width: 7.5em; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 700; color: inherit; text-align: right; outline: none; }
+#emi-rate-in, #emi-ten-in { width: 3.6em; }
+.emi-box i { font-style: normal; font-size: 13px; font-weight: 600; }
+.emi-unit { display: inline-flex; margin-left: 4px; border-radius: 8px; overflow: hidden; border: 1px solid var(--tint-2); }
+.emi-unit button { padding: 3px 8px; border: 0; background: #fff; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+.emi-unit button.on { background: var(--brand); color: #fff; }
+.emi-field input[type=range] { grid-column: 1 / -1; width: 100%; margin: 4px 0 0; accent-color: var(--brand); height: 28px; }
+.emi-ends { grid-column: 1 / -1; display: flex; justify-content: space-between; margin-top: -6px; font-size: 12px; color: var(--ink-2); }
+.emi-result { margin-top: 4px; }
+.emi-big { margin: 2px 0 12px; font-size: 32px; font-weight: 700; letter-spacing: -0.02em; color: var(--brand-dark); }
+.emi-split { display: flex; align-items: center; gap: 14px; }
+.emi-donut { flex: none; }
+.emi-rows { flex: 1; min-width: 0; margin: 0; }
+.emi-rows > div { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 14px; }
+.emi-rows dt { display: flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.emi-rows dd { margin: 0; font-weight: 700; text-align: right; }
+.emi-total { border-top: 1px solid var(--line); margin-top: 4px; }
+.emi-total dt { color: var(--ink); font-weight: 600; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.dot-p { background: var(--brand); }
+.dot-i { background: var(--tint-2); }
+.emi-sched { margin: 14px 0 8px; border: 1px solid var(--line); border-radius: 14px; }
+.emi-sched summary { padding: 14px 16px; font-weight: 600; cursor: pointer; }
+.emi-table-wrap { max-height: 320px; overflow: auto; padding: 0 8px 8px; }
+.emi-sched table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.emi-sched th, .emi-sched td { padding: 7px 6px; text-align: right; white-space: nowrap; }
+.emi-sched th:first-child, .emi-sched td:first-child { text-align: left; }
+.emi-sched thead th { position: sticky; top: 0; background: #fff; color: var(--ink-2); font-weight: 600; border-bottom: 1px solid var(--line); }
+.emi-sched tbody tr:nth-child(even) { background: var(--fill); }
