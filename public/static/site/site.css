@@ -60,12 +60,6 @@ img, svg { display: block; }
 /* phone mock-up: a copy of the app's "best bank" card */
 .hero-art { position: relative; justify-self: center; padding: 20px 40px; }
 .hero-art::before { content: ""; position: absolute; inset: 0 -10px; border-radius: 50%; background: radial-gradient(circle, rgba(8, 115, 55, .18), transparent 65%); }
-.float { position: absolute; z-index: 2; display: flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 14px; background: #fff; box-shadow: 0 12px 30px -12px rgba(5, 59, 30, .35); font-size: 13.5px; font-weight: 600; white-space: nowrap; animation: bob 5s ease-in-out infinite; }
-.float b { color: var(--brand); font-family: var(--display); font-size: 16px; }
-.float i { width: 10px; height: 10px; border-radius: 50%; background: var(--brand); }
-.f1 { top: 2%; left: -64px; }
-.f2 { bottom: 16%; right: -30px; animation-delay: -2.5s; }
-@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 .phone { position: relative; justify-self: center; width: 340px; max-width: 100%; padding: 12px; border-radius: 44px; background: var(--forest); box-shadow: 0 30px 60px -20px rgba(5, 59, 30, .45); transform: rotate(2deg); }
 .phone-screen { padding: 18px 16px 16px; border-radius: 34px; background: #fff; font-size: 13px; }
 .ph-top { display: flex; align-items: center; gap: 6px; margin-bottom: 18px; font-family: var(--display); font-size: 16px; color: var(--brand); }
@@ -162,7 +156,7 @@ img, svg { display: block; }
 .bank-logo img { width: 30px; height: 30px; object-fit: contain; }
 .banks-note { margin-top: 26px; }
 @media (prefers-reduced-motion: reduce) {
-  .mq-row, .float { animation: none; width: auto; }
+  .mq-row { animation: none; width: auto; }
   .mq-track { flex-wrap: wrap; }
   .mq-track[aria-hidden] { display: none; }
   .marquee { -webkit-mask-image: none; mask-image: none; padding: 0 24px; }
@@ -243,8 +237,6 @@ img, svg { display: block; }
   .box input { width: 6.5em; }
   .split svg { width: 104px; height: 104px; }
   .hero-art { padding: 34px 0 20px; }
-  .f1 { left: -6px; top: 0; }
-  .f2 { right: -6px; bottom: 8%; }
   .phones { height: 420px; }
   .ph { width: 180px; padding: 6px; border-radius: 26px; }
   .ph img { border-radius: 21px; }
