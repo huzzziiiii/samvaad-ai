@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Credwise | Lower your EMI, close your loans sooner</title>
+  <meta name="description" content="Credwise reads your CIBIL report, shows which bank lowers your EMI after every fee, and handles the bank paperwork for you. EMI calculator, balance transfer, loan consolidation.">
+  <meta name="theme-color" content="#087337">
+  <meta property="og:title" content="Credwise | Lower your EMI, close your loans sooner">
+  <meta property="og:description" content="See which bank lowers your EMI after every fee. Free CIBIL check, EMI calculator and balance transfer help.">
+  <meta property="og:image" content="{{ url_for('static', filename='m/icons/icon-512.png', _external=True) }}">
+  <link rel="icon" href="{{ url_for('static', filename='m/icons/icon-192.png') }}" type="image/png">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Onest:wght@400..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='site/site.css') }}?v={{ v }}">
+</head>
+<body>
+
+<header class="nav" id="top">
+  <div class="wrap nav-in">
+    <a class="logo" href="/"><img src="{{ url_for('static', filename='m/logo.svg') }}" alt="" width="30" height="30">credwise</a>
+    <nav class="links" id="links" aria-label="Main">
+      <a href="#how">How it works</a>
+      <a href="#emi">EMI calculator</a>
+      {% if partners %}<a href="#banks">Banks</a>{% endif %}
+      <a href="#faq">FAQ</a>
+      {% if not user %}<a class="only-phone" href="/app">Sign in</a>{% endif %}
+    </nav>
+    <div class="nav-cta">
+      {% if user %}
+        <a class="btn btn-solid" href="/app">My account</a>
+      {% else %}
+        <a class="btn btn-quiet" href="/app">Sign in</a>
+        <a class="btn btn-solid" href="/app?signup=1">Sign up free</a>
+      {% endif %}
+      <button class="menu-btn" type="button" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="links">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Hero -->
+  <section class="hero">
+    <div class="wrap hero-in">
+      <div class="hero-copy">
+        <p class="kicker">For salaried employees in India</p>
+        <h1>Pay less on every loan you have.</h1>
+        <p class="lede">Upload your free CIBIL report. Credwise shows which bank lowers your EMI after every fee is counted, then our team handles the bank paperwork for you.</p>
+        <div class="hero-cta">
+          <a class="btn btn-solid btn-lg" href="{{ '/app' if user else '/app?signup=1' }}">{{ 'Open my account' if user else 'Check my savings' }}</a>
+          <a class="btn btn-line btn-lg" href="#emi">Calculate my EMI</a>
+        </div>
+        <ul class="ticks">
+          <li>Same account on the website and the app</li>
+          <li>We never ask for PAN, OTP or passwords</li>
+        </ul>
+      </div>
+
+      <div class="phone" aria-hidden="true">
+        <div class="phone-screen">
+          <div class="ph-top"><img src="{{ url_for('static', filename='m/logo.svg') }}" alt="" width="18" height="18"><b>credwise</b><span class="ph-pill">Call us</span></div>
+          <p class="ph-hi">Total loans</p>
+          <p class="ph-big">₹12,50,000</p>
+          <p class="ph-sub">EMI ₹34,512 a month · 3 loans</p>
+          <div class="ph-card">
+            <div class="ph-head"><span class="ph-mark"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M3 9l9-5 9 5M5 10v7M9.5 10v7M14.5 10v7M19 10v7M3 20h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span><b>Best bank for you</b><i>From 10.5% a year</i></span><span class="ph-badge">Policy match</span></div>
+            <div class="ph-nums">
+              <div><span>EMI</span><b>₹34,512 → ₹30,908</b><i>₹3,604 less a month</i></div>
+              <div><span>You save</span><b class="ph-save">₹1,02,625</b><i>after all fees</i></div>
+            </div>
+            <span class="ph-btn">Get this offer</span>
+          </div>
+          <p class="ph-note">Example customer</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- What you can do -->
+  <section class="sec" id="what">
+    <div class="wrap">
+      <h2>Everything for your loans, in one place</h2>
+      <p class="sec-lede">The same services you get in the Credwise app.</p>
+      <div class="grid">
+        <article class="feat">
+          <span class="ic"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M6 11h17l-4-4M26 21H9l4 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <h3>Lower my rate</h3><p>Move a loan to a cheaper bank. We count the processing fee and your current bank's foreclosure charge before showing a saving.</p>
+        </article>
+        <article class="feat">
+          <span class="ic"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M6 8h8l4 8M6 24h8l4-8h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M23 12l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <h3>Consolidate loans</h3><p>Merge several personal loans and card dues into one EMI at a lower rate.</p>
+        </article>
+        <article class="feat">
+          <span class="ic"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M5 24l7-7 5 4 10-11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 10h6v6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <h3>Close faster</h3><p>A month-by-month plan to become debt-free sooner, paying the costliest loan first.</p>
+        </article>
+        <article class="feat">
+          <span class="ic"><svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="5" y="9" width="22" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 13v7M12.5 16.5h7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+          <h3>New loan</h3><p>See how much banks would usually lend on your salary, and the best offer for you.</p>
+        </article>
+        <article class="feat">
+          <span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 16a8 8 0 0116 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 16l4-5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <h3>CIBIL report, read for you</h3><p>Upload the free report from cibil.com and your active loans and cards are added in one go. Closed accounts are left out.</p>
+        </article>
+        <article class="feat">
+          <span class="ic"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 18.5V6.5A1.5 1.5 0 016.5 5h11A1.5 1.5 0 0119 6.5v8a1.5 1.5 0 01-1.5 1.5H8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></span>
+          <h3>Ask Ritu</h3><p>Our AI loan advisor answers questions about your own loans, in English or Hindi.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="sec sec-tint" id="how">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li><span class="n">1</span><h3>Add your loans</h3><p>Upload your CIBIL report or type your loans in. It takes about two minutes.</p></li>
+        <li><span class="n">2</span><h3>See your best bank</h3><p>We match your salary, loans and score to each partner bank's lending rules and show who saves you the most.</p></li>
+        <li><span class="n">3</span><h3>We do the paperwork</h3><p>Tap "Get this offer". A Credwise executive calls you and stays with you until your old loans are closed.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- EMI calculator -->
+  <section class="sec" id="emi">
+    <div class="wrap">
+      <h2>EMI calculator</h2>
+      <p class="sec-lede">Work out the EMI and total interest for any loan. No sign-in needed.</p>
+      <div class="calc">
+        <div class="calc-in">
+          <div class="kinds" role="tablist" aria-label="Loan type">
+            <button type="button" role="tab" data-kind="home">Home</button>
+            <button type="button" role="tab" data-kind="personal" class="on">Personal</button>
+            <button type="button" role="tab" data-kind="car">Car</button>
+          </div>
+          <div class="field">
+            <label for="amt-in">Loan amount</label>
+            <span class="box"><b>₹</b><input id="amt-in" type="text" inputmode="numeric" autocomplete="off"></span>
+            <input id="amt" type="range" aria-label="Loan amount">
+            <div class="ends"><span id="amt-lo"></span><span id="amt-hi"></span></div>
+          </div>
+          <div class="field">
+            <label for="rate-in">Interest rate</label>
+            <span class="box"><input id="rate-in" type="text" inputmode="decimal" autocomplete="off"><i>% a year</i></span>
+            <input id="rate" type="range" min="5" max="30" step="0.05" aria-label="Interest rate">
+            <div class="ends"><span>5%</span><span>30%</span></div>
+          </div>
+          <div class="field">
+            <label for="ten-in">Loan tenure</label>
+            <span class="box"><input id="ten-in" type="text" inputmode="numeric" autocomplete="off">
+              <span class="unit" role="group" aria-label="Tenure unit"><button type="button" id="yr" class="on">Yr</button><button type="button" id="mo">Mo</button></span></span>
+            <input id="ten" type="range" aria-label="Loan tenure">
+            <div class="ends"><span id="ten-lo"></span><span id="ten-hi"></span></div>
+          </div>
+        </div>
+
+        <div class="calc-out" aria-live="polite">
+          <p class="label">Your monthly EMI</p>
+          <p class="big" id="out">—</p>
+          <div class="split">
+            <svg viewBox="0 0 42 42" width="132" height="132" aria-hidden="true">
+              <circle cx="21" cy="21" r="15.9" fill="none" stroke="#d6eadc" stroke-width="6"/>
+              <circle id="arc" cx="21" cy="21" r="15.9" fill="none" stroke="#087337" stroke-width="6" stroke-dasharray="0 100" transform="rotate(-90 21 21)"/>
+            </svg>
+            <dl class="rows">
+              <div><dt><i class="dot dp"></i>Principal</dt><dd id="o-p">—</dd></div>
+              <div><dt><i class="dot di"></i>Total interest</dt><dd id="o-i">—</dd></div>
+              <div class="tot"><dt>Total you pay</dt><dd id="o-t">—</dd></div>
+            </dl>
+          </div>
+          <a class="btn btn-solid btn-block" href="/app?signup=1" id="calc-go">See bank offers for this loan</a>
+          <p class="fine">EMI on reducing balance, the way banks calculate it. Fees and insurance not included.</p>
+        </div>
+      </div>
+      <details class="sched">
+        <summary>Year-by-year repayment</summary>
+        <div class="table-wrap"><table>
+          <thead><tr><th>Year</th><th>Principal</th><th>Interest</th><th>Balance</th></tr></thead>
+          <tbody id="sched"></tbody>
+        </table></div>
+      </details>
+    </div>
+  </section>
+
+  {% if partners %}
+  <!-- Banks -->
+  <section class="sec sec-tint" id="banks">
+    <div class="wrap">
+      <h2>Banks and NBFCs we work with</h2>
+      <ul class="banks">{% for p in partners %}<li>{{ p }}</li>{% endfor %}</ul>
+      <p class="sec-lede">Credwise is not a lender. Loans are given only by RBI-regulated banks and NBFCs, who decide approval, rate and fees.</p>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- Same account everywhere -->
+  <section class="sec">
+    <div class="wrap band">
+      <div>
+        <h2>One account. Website and app.</h2>
+        <p>Sign in with the same email or phone number on the website or the Credwise app. Your loans, savings and requests are the same on both.</p>
+      </div>
+      <div class="band-cta">
+        {% if play_url %}
+          <a class="btn btn-dark btn-lg" href="{{ play_url }}" rel="noopener">Get it on Google Play</a>
+        {% endif %}
+        <a class="btn btn-solid btn-lg" href="{{ '/app' if user else '/app?signup=1' }}">{{ 'Open my account' if user else 'Create my account' }}</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="sec sec-tint" id="faq">
+    <div class="wrap narrow">
+      <h2>Questions people ask</h2>
+      <details><summary>Is Credwise a bank or a lender?</summary><p>No. Credwise helps you compare and apply. Loans are given only by RBI-regulated banks and NBFCs, who decide approval, rate and fees.</p></details>
+      <details><summary>Does checking my savings affect my CIBIL score?</summary><p>No. You download your own report free from cibil.com and upload it. Checking your own report never lowers your score.</p></details>
+      <details><summary>How do you know a bank saves me money?</summary><p>We work out the interest you would still pay on your current loans, then the interest at the new bank, and subtract the new bank's processing fee and your current bank's foreclosure charge. We only show a bank if you still save after all of that.</p></details>
+      <details><summary>Which loans can I move?</summary><p>Personal loans and credit card dues are the most common. Each bank has its own rules on salary, loan amount and how many loans it takes over, and the app checks them for you.</p></details>
+      <details><summary>What data do you keep, and can I delete it?</summary><p>Only what we need to compare banks for you. We never ask for PAN, OTPs, passwords or account numbers. You can delete your account and data at any time. <a href="/privacy">Privacy policy</a> · <a href="/delete-account">Delete my account</a></p></details>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <a class="logo logo-light" href="/"><img src="{{ url_for('static', filename='m/logo.svg') }}" alt="" width="26" height="26">credwise</a>
+      <p class="foot-note">Credwise is not a lender. Loans are given only by RBI-regulated banks and NBFCs.</p>
+    </div>
+    <div class="foot-cols">
+      <div>
+        <b>Credwise</b>
+        <a href="/app">Sign in</a>
+        <a href="#emi">EMI calculator</a>
+        <a href="#faq">FAQ</a>
+      </div>
+      <div>
+        <b>Legal</b>
+        <a href="/privacy">Privacy policy</a>
+        <a href="/delete-account">Delete my account</a>
+      </div>
+      {% if legal.support_phone or legal.support_email or legal.grievance_name or legal.address %}
+      <div>
+        <b>Contact</b>
+        {% if legal.support_phone %}<a href="tel:+{{ legal.support_phone }}">{{ legal.support_phone | phone }}</a>{% endif %}
+        {% if legal.support_email %}<a href="mailto:{{ legal.support_email }}">{{ legal.support_email }}</a>{% endif %}
+        {% if legal.grievance_name %}<span>Grievance officer: {{ legal.grievance_name }}{% if legal.grievance_phone %}, {{ legal.grievance_phone | phone }}{% endif %}</span>{% endif %}
+        {% if legal.address %}<span>{{ legal.address }}</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="wrap foot-base">© {{ year }} {{ legal.company }}</div>
+</footer>
+
+<script src="{{ url_for('static', filename='site/site.js') }}?v={{ v }}"></script>
+</body>
+</html>

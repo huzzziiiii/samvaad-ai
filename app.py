@@ -1,8 +1,8 @@
-"""Credwise: the phone app (/app), its API and admin mode. Nothing else."""
+"""Credwise: the website (/), the phone app (/app), its API and admin mode."""
 import os
 from datetime import timedelta
 
-from flask import Flask, redirect, url_for
+from flask import Flask
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -25,12 +25,6 @@ app.config.update(
 )
 app.register_blueprint(customer.bp)
 app.register_blueprint(admin.bp)
-
-
-@app.route("/")
-def landing():
-    """There is no website: every visit opens the app."""
-    return redirect(url_for("customer.app_home"))
 
 
 if __name__ == "__main__":

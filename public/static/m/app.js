@@ -74,6 +74,7 @@
     D = null;
     $("pass-input").value = "";
     history_ = ["screen-id"]; show("screen-id"); window.scrollTo(0, 0);
+    if (/[?&]signup=1/.test(location.search)) setAuthTab(true);   // "Sign up" on the website
   }
 
   var userId = "", wantNew = false;
@@ -453,6 +454,19 @@
     if (D && D.is_admin && !customerView() && window.SamvaadAdmin) { window.SamvaadAdmin.start(); return; }
     if (D && !D.is_admin && !profileComplete(D.profile)) { openDetails(); return; }
     history_ = ["screen-home"]; openHome();
+    fromWebsiteEmi();
+  }
+
+  // Coming from the website's EMI calculator (/app?emi=home:2500000): go straight
+  // to bank offers for that loan, once.
+  function fromWebsiteEmi() {
+    var m = /[?&]emi=(home|personal|car)(?::|%3A)(\d+)/.exec(location.search);
+    if (!m) return;
+    history.replaceState(null, "", "/app");
+    var label = { home: "Home", personal: "Personal", car: "Car" }[m[1]];
+    openNlAmount(m[1], label);
+    setAmount(Number(m[2]));
+    history_ = ["screen-home", "screen-nl-amount"];
   }
 
   // ---- Your details: required once, right after sign-in

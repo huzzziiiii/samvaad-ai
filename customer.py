@@ -76,6 +76,20 @@ def _asset_version():
         return "1"
 
 
+@bp.route("/")
+def website():
+    """The public Credwise website. Same look as the app; Sign in opens the app
+    with the same account."""
+    from datetime import date
+    user = auth.current_user()
+    resp = make_response(render_template(
+        "site.html", v=_asset_version(), user=user, legal=legal_info(),
+        partners=partner_names(get_store()), year=date.today().year,
+        play_url=os.getenv("PLAY_STORE_URL", "").strip() or None))
+    resp.headers["Cache-Control"] = "public, max-age=0, must-revalidate" if not user else "no-store"
+    return resp
+
+
 @bp.route("/app")
 def app_home():
     """The Samvaad app (phone-style). It handles its own sign-in."""
@@ -114,7 +128,9 @@ bp.add_app_template_filter(phone_display, "phone")
 def partner_names(store):
     """Banks and NBFCs Credwise works with: the active lenders in the bank list."""
     try:
-        names = {b["name"].strip() for b in store.list_banks(active_only=True) if b.get("name")}
+        # placeholder offers from the starter schema ("Sample Bank A") are never shown publicly
+        names = {b["name"].strip() for b in store.list_banks(active_only=True)
+                 if b.get("name") and "sample" not in b["name"].lower()}
     except Exception:
         names = set()
     return sorted(names, key=str.lower)
