@@ -23,6 +23,17 @@
     });
   }
 
+  // ---- bank logos in the moving strip (initials stay if a logo fails)
+  document.querySelectorAll(".bank-chip").forEach(function (chip) {
+    var url = window.lenderLogo && window.lenderLogo(chip.dataset.name);
+    var box = chip.querySelector(".bank-logo");
+    box.textContent = window.lenderInitials ? window.lenderInitials(chip.dataset.name) : box.textContent;
+    if (!url) return;
+    var img = new Image(); img.alt = ""; img.decoding = "async";
+    img.onload = function () { box.textContent = ""; box.classList.add("has-logo"); box.appendChild(img); };
+    img.src = url;
+  });
+
   // ---- EMI calculator
   if (!$("amt")) return;
   var KINDS = {

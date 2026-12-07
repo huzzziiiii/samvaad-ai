@@ -60,7 +60,10 @@
         </ul>
       </div>
 
-      <div class="phone" aria-hidden="true">
+      <div class="hero-art" aria-hidden="true">
+      <span class="float f1"><b>₹3,604</b> less EMI a month</span>
+      <span class="float f2"><i></i>CIBIL 768 · Excellent</span>
+      <div class="phone">
         <div class="phone-screen">
           <div class="ph-top"><img src="{{ url_for('static', filename='m/logo.svg') }}" alt="" width="18" height="18"><b>credwise</b><span class="ph-pill">Call us</span></div>
           <p class="ph-hi">Total loans</p>
@@ -76,6 +79,7 @@
           </div>
           <p class="ph-note">Example customer</p>
         </div>
+      </div>
       </div>
     </div>
   </section>
@@ -119,9 +123,41 @@
     <div class="wrap">
       <h2>How it works</h2>
       <ol class="steps">
-        <li><span class="n">1</span><h3>Add your loans</h3><p>Upload your CIBIL report or type your loans in. It takes about two minutes.</p></li>
-        <li><span class="n">2</span><h3>See your best bank</h3><p>We match your salary, loans and score to each partner bank's lending rules and show who saves you the most.</p></li>
-        <li><span class="n">3</span><h3>We do the paperwork</h3><p>Tap "Get this offer". A Credwise executive calls you and stays with you until your old loans are closed.</p></li>
+        <li>
+          <svg class="art" viewBox="0 0 240 140" aria-hidden="true">
+            <rect x="0" y="0" width="240" height="140" rx="16" fill="#e8f3ec"/>
+            <rect x="62" y="18" width="84" height="108" rx="8" fill="#fff" stroke="#d6eadc" stroke-width="2"/>
+            <rect x="74" y="32" width="40" height="8" rx="4" fill="#087337"/>
+            <rect x="74" y="48" width="60" height="5" rx="2.5" fill="#d6eadc"/><rect x="74" y="60" width="52" height="5" rx="2.5" fill="#d6eadc"/>
+            <rect x="74" y="72" width="60" height="5" rx="2.5" fill="#d6eadc"/><rect x="74" y="84" width="38" height="5" rx="2.5" fill="#d6eadc"/>
+            <path d="M80 112a24 24 0 0148 0" fill="none" stroke="#e0a93b" stroke-width="5" stroke-linecap="round"/>
+            <path d="M104 112l10-11" stroke="#053b1e" stroke-width="4" stroke-linecap="round"/>
+            <circle cx="166" cy="92" r="24" fill="#087337"/><path d="M166 104V80m-10 10l10-10 10 10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="n">1</span><h3>Add your loans</h3><p>Upload your CIBIL report or type your loans in. It takes about two minutes.</p></li>
+        <li>
+          <svg class="art" viewBox="0 0 240 140" aria-hidden="true">
+            <rect x="0" y="0" width="240" height="140" rx="16" fill="#e8f3ec"/>
+            <rect x="40" y="70" width="30" height="46" rx="6" fill="#d6eadc"/>
+            <rect x="82" y="50" width="30" height="66" rx="6" fill="#b9d9c4"/>
+            <rect x="124" y="30" width="30" height="86" rx="6" fill="#087337"/>
+            <rect x="166" y="60" width="30" height="56" rx="6" fill="#d6eadc"/>
+            <path d="M139 20l4 8 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z" fill="#e0a93b"/>
+            <path d="M30 120h180" stroke="#053b1e" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <span class="n">2</span><h3>See your best bank</h3><p>We match your salary, loans and score to each partner bank's lending rules and show who saves you the most.</p></li>
+        <li>
+          <svg class="art" viewBox="0 0 240 140" aria-hidden="true">
+            <rect x="0" y="0" width="240" height="140" rx="16" fill="#e8f3ec"/>
+            <rect x="48" y="22" width="56" height="100" rx="12" fill="#053b1e"/><rect x="54" y="32" width="44" height="78" rx="6" fill="#fff"/>
+            <circle cx="76" cy="58" r="12" fill="#d6eadc"/><path d="M62 92a14 14 0 0128 0" fill="#d6eadc"/>
+            <path d="M118 46c18-14 40-14 58 0" fill="none" stroke="#087337" stroke-width="5" stroke-linecap="round"/>
+            <path d="M128 60c12-9 26-9 38 0" fill="none" stroke="#087337" stroke-width="5" stroke-linecap="round"/>
+            <rect x="122" y="78" width="78" height="40" rx="10" fill="#fff" stroke="#d6eadc" stroke-width="2"/>
+            <path d="M136 98l9 9 18-20" fill="none" stroke="#087337" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="170" y="92" width="20" height="5" rx="2.5" fill="#d6eadc"/>
+          </svg>
+          <span class="n">3</span><h3>We do the paperwork</h3><p>Tap "Get this offer". A Credwise executive calls you and stays with you until your old loans are closed.</p></li>
       </ol>
     </div>
   </section>
@@ -191,25 +227,55 @@
   <!-- Banks -->
   <section class="sec sec-tint" id="banks">
     <div class="wrap">
-      <h2>Banks and NBFCs we work with</h2>
-      <ul class="banks">{% for p in partners %}<li>{{ p }}</li>{% endfor %}</ul>
-      <p class="sec-lede">Credwise is not a lender. Loans are given only by RBI-regulated banks and NBFCs, who decide approval, rate and fees.</p>
+      <h2>{{ partners | length }} banks and NBFCs, one comparison</h2>
+      <p class="sec-lede">We check every one of them for you and show only the ones that save you money.</p>
+    </div>
+    {% set half = (partners | length + 1) // 2 %}
+    <div class="marquee" aria-label="Banks and NBFCs we work with">
+      {% for row in [partners[:half], partners[half:]] %}
+      <div class="mq-row{{ ' mq-rev' if loop.index == 2 }}">
+        <ul class="mq-track">
+          {% for p in row %}<li class="bank-chip" data-name="{{ p }}"><span class="bank-logo">{{ p[0] }}</span>{{ p }}</li>{% endfor %}
+        </ul>
+        <ul class="mq-track" aria-hidden="true">
+          {% for p in row %}<li class="bank-chip" data-name="{{ p }}"><span class="bank-logo">{{ p[0] }}</span>{{ p }}</li>{% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="wrap">
+      <p class="fine banks-note">Credwise is not a lender. Loans are given only by RBI-regulated banks and NBFCs, who decide approval, rate and fees. Logos belong to their owners.</p>
     </div>
   </section>
   {% endif %}
 
-  <!-- Same account everywhere -->
-  <section class="sec">
-    <div class="wrap band">
-      <div>
-        <h2>One account. Website and app.</h2>
-        <p>Sign in with the same email or phone number on the website or the Credwise app. Your loans, savings and requests are the same on both.</p>
+  <!-- The app -->
+  <section class="app-sec" id="app">
+    <div class="wrap app-in">
+      <div class="app-copy">
+        <p class="kicker kicker-light">The Credwise app</p>
+        <h2>Your loans, sorted. In your pocket.</h2>
+        <p>See every loan in one place, find the bank that lowers your EMI, and track your request until the old loan is closed.</p>
+        <ul class="app-list">
+          <li><b>All your loans on one screen</b><span>Total owed, EMI and when you'll be debt-free.</span></li>
+          <li><b>Best bank for you</b><span>Matched to each bank's own lending rules, after every fee.</span></li>
+          <li><b>EMI calculator</b><span>Try any amount, rate and tenure in seconds.</span></li>
+          <li><b>One account everywhere</b><span>Sign in with the same email or phone on the app and the website.</span></li>
+        </ul>
+        <div class="band-cta">
+          {% if play_url %}
+            <a class="btn btn-play btn-lg" href="{{ play_url }}" rel="noopener">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 3.5v17l9.2-8.5z" fill="#34a853"/><path d="M4 3.5l12.6 7.1-3.4 1.9z" fill="#4285f4"/><path d="M4 20.5l9.2-8.5 3.4 1.9z" fill="#ea4335"/><path d="M16.6 10.6L20 12.5l-3.4 1.9-3.4-1.9z" fill="#fbbc04"/></svg>
+              Get it on Google Play</a>
+          {% endif %}
+          <a class="btn btn-white btn-lg" href="{{ '/app' if user else '/app?signup=1' }}">{{ 'Open my account' if user else 'Open the app' }}</a>
+        </div>
+        {% if not play_url %}<p class="app-soon">Android app coming soon to Google Play. Until then it works in your phone's browser: open it and tap "Add to home screen".</p>{% endif %}
       </div>
-      <div class="band-cta">
-        {% if play_url %}
-          <a class="btn btn-dark btn-lg" href="{{ play_url }}" rel="noopener">Get it on Google Play</a>
-        {% endif %}
-        <a class="btn btn-solid btn-lg" href="{{ '/app' if user else '/app?signup=1' }}">{{ 'Open my account' if user else 'Create my account' }}</a>
+      <div class="phones" aria-label="Screens from the Credwise app">
+        <figure class="ph ph-left"><img src="{{ url_for('static', filename='site/img/app-emi.jpg') }}" alt="EMI calculator in the Credwise app" width="375" height="812" loading="lazy"></figure>
+        <figure class="ph ph-mid"><img src="{{ url_for('static', filename='site/img/app-home.jpg') }}" alt="Credwise app home: all your loans in one place" width="375" height="812" loading="lazy"></figure>
+        <figure class="ph ph-right"><img src="{{ url_for('static', filename='site/img/app-banks.jpg') }}" alt="Best banks for you, matched to each bank's lending rules" width="375" height="812" loading="lazy"></figure>
       </div>
     </div>
   </section>
@@ -259,6 +325,7 @@
   <div class="wrap foot-base">© {{ year }} {{ legal.company }}</div>
 </footer>
 
+<script src="{{ url_for('static', filename='lenders.js') }}?v={{ v }}"></script>
 <script src="{{ url_for('static', filename='site/site.js') }}?v={{ v }}"></script>
 </body>
 </html>

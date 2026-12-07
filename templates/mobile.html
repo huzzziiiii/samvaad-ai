@@ -1137,6 +1137,7 @@
 
   <script id="cfg" type="application/json">{{ cfg | tojson }}</script>
   {% if cfg.mode == 'supabase' %}<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>{% endif %}
+  <script src="{{ url_for('static', filename='lenders.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', filename='m/app.js') }}?v={{ v }}"></script>
   <script src="{{ url_for('static', filename='m/admin.js') }}?v={{ v }}"></script>
 </body>
