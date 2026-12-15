@@ -244,3 +244,12 @@ img, svg { display: block; }
   .ph-right { transform: translate(0%, -46%) rotate(7deg) scale(.82); }
   .app-sec { padding: 64px 0; }
 }
+
+/* ---- Text pages (privacy policy) */
+.prose { max-width: 760px; padding-top: 48px; padding-bottom: 72px; }
+.prose h1 { font-size: clamp(32px, 4vw, 44px); margin: 0 0 10px; }
+.prose h2 { font-size: 21px; margin: 34px 0 8px; color: var(--brand); }
+.prose p { margin: 0 0 12px; color: var(--ink-2); }
+.prose a { color: var(--brand); }
+.prose .prose-lede { font-size: 18px; }
+.prose .fine { margin-top: 32px; font-size: 14px; }

@@ -460,10 +460,10 @@
   // Coming from the website's EMI calculator (/app?emi=home:2500000): go straight
   // to bank offers for that loan, once.
   function fromWebsiteEmi() {
-    var m = /[?&]emi=(home|personal|car)(?::|%3A)(\d+)/.exec(location.search);
+    var m = /[?&]emi=(home|personal|business)(?::|%3A)(\d+)/.exec(location.search);
     if (!m) return;
     history.replaceState(null, "", "/app");
-    var label = { home: "Home", personal: "Personal", car: "Car" }[m[1]];
+    var label = { home: "Home", personal: "Personal", business: "Business" }[m[1]];
     openNlAmount(m[1], label);
     setAmount(Number(m[2]));
     history_ = ["screen-home", "screen-nl-amount"];
@@ -737,14 +737,9 @@
   var NL_TYPES = [
     ["personal", "Personal", '<path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20.5a7.5 7.5 0 0115 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
     ["home", "Home", '<path d="M4 11l8-7 8 7v9H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="2"/>'],
-    ["car", "Car", '<path d="M5 16V12l2-5h10l2 5v4M3.5 16h17" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="7.5" cy="17" r="1.8" fill="currentColor"/><circle cx="16.5" cy="17" r="1.8" fill="currentColor"/>'],
-    ["two_wheeler", "Two-wheeler", '<circle cx="6" cy="16" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="16" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 16l4-6h5l3 6M13 6h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'],
-    ["education", "Education", '<path d="M2.5 9.5L12 5l9.5 4.5L12 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6.5 11.5V16c3 2.2 8 2.2 11 0v-4.5" fill="none" stroke="currentColor" stroke-width="2"/>'],
-    ["business", "Business", '<rect x="3.5" y="7.5" width="17" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 7.5V5h6v2.5" fill="none" stroke="currentColor" stroke-width="2"/>'],
-    ["gold", "Gold", '<path d="M4 18l2.5-6h11L20 18zM8.5 12l1.5-5h4l1.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>']
+    ["business", "Business", '<rect x="3.5" y="7.5" width="17" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 7.5V5h6v2.5" fill="none" stroke="currentColor" stroke-width="2"/>']
   ];
-  var NL_CHIPS = { personal: [100000, 300000, 500000], home: [2000000, 3000000, 5000000], car: [500000, 800000, 1000000],
-                   two_wheeler: [80000, 120000, 150000], education: [500000, 1000000, 1500000], business: [300000, 500000, 1000000], gold: [100000, 200000, 300000] };
+  var NL_CHIPS = { personal: [100000, 300000, 500000], home: [2000000, 3000000, 5000000], business: [300000, 500000, 1000000] };
   var nl = { type: null, label: "", max: null };
 
   function openNlTypes() {
@@ -1534,8 +1529,8 @@
   // ---- EMI calculator (same reducing-balance formula as core/loans.py)
   var EMI_KINDS = {
     home:     { label: "Home",     min: 100000, max: 50000000, step: 100000, amt: 3000000, rate: 8.5, yrs: 20, maxYrs: 30 },
-    personal: { label: "Personal", min: 50000,  max: 5000000,  step: 10000,  amt: 500000,  rate: 11,  yrs: 5,  maxYrs: 7 },
-    car:      { label: "Car",      min: 100000, max: 10000000, step: 50000,  amt: 800000,  rate: 9,   yrs: 5,  maxYrs: 8 }
+    personal: { label: "Personal", min: 50000,  max: 50000000, step: 10000,  amt: 500000,  rate: 11,  yrs: 5,  maxYrs: 7 },
+    business: { label: "Business", min: 100000, max: 50000000, step: 50000,  amt: 1000000, rate: 14,  yrs: 5,  maxYrs: 10 }
   };
   var emiS = { kind: "personal", amt: 0, rate: 0, months: 0, inYears: true };
   function emiOf(p, rate, n) {
@@ -1611,7 +1606,7 @@
   $("emi-amt-in").addEventListener("input", function () {
     var v = Number(this.value.replace(/\D/g, "")) || 0;
     this.value = v ? fmt.format(v) : "";
-    emiS.amt = Math.min(v, 100000000); emiPaint(false);
+    emiS.amt = Math.min(v, 50000000); emiPaint(false);
   });
   $("emi-rate-in").addEventListener("input", function () {
     var v = parseFloat(this.value.replace(/[^\d.]/g, "")) || 0;

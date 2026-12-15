@@ -56,6 +56,7 @@ def summary():
         "kinds": REQUEST_KINDS,
         "statuses": REQUEST_STATUSES,
         "loan_types": L.LOAN_TYPES,
+        "products": {k: L.LOAN_TYPES[k] for k in L.OFFERED_TYPES},
     })
 
 
@@ -191,8 +192,8 @@ def _clean_bank(data):
     if not name:
         raise ValueError("Bank name is missing.")
     product = data.get("product")
-    if product not in L.LOAN_TYPES:
-        raise ValueError("Pick a loan type.")
+    if product not in L.OFFERED_TYPES:
+        raise ValueError("Pick personal, business or home loan.")
     try:
         lo = float(data.get("rate_min"))
         hi = float(data.get("rate_max") or lo)

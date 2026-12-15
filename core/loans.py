@@ -26,6 +26,10 @@ LOAN_TYPES = {
     "other": "Other loan",
 }
 
+# Loans Credwise arranges (new loans, partner bank offers). A customer's
+# existing loans can still be any of LOAN_TYPES.
+OFFERED_TYPES = ("personal", "business", "home")
+
 # Typical foreclosure / part-prepayment charge banks apply when you close or
 # move a loan early (% of outstanding). These are ASSUMPTIONS shown to the user
 # as editable defaults, not facts about any particular bank. Floating-rate home
@@ -43,8 +47,30 @@ DEFAULT_FORECLOSURE_PCT = {
     "other": 3.0,
 }
 
-# Share of take-home salary banks usually allow for all EMIs together (FOIR).
-DEFAULT_FOIR = 0.50
+# FOIR (fixed obligations to income ratio), as in Credwise's FOIR calculator sheet:
+#   FOIR = (EMIs of loans kept + 5% of each credit card's outstanding + new EMI)
+#          / monthly net take-home
+# The cap depends on take-home pay. Every customer is treated as working at a
+# Super A / A / B / C company.
+CARD_OBLIGATION_PCT = 5.0
+FOIR_SLABS = [          # (take-home below, max FOIR)
+    (25_000, 0.60),
+    (35_000, 0.70),
+]
+FOIR_TOP = 0.75         # take-home ₹35K and above
+
+
+def foir_cap(salary):
+    """Highest FOIR allowed for this monthly take-home pay."""
+    salary = float(salary or 0)
+    return next((cap for below, cap in FOIR_SLABS if salary < below), FOIR_TOP)
+
+
+def foir_obligation(loan):
+    """What one loan the customer keeps counts for in FOIR: its EMI, or 5% of a card's outstanding."""
+    if loan["type"] == "credit_card":
+        return float(loan["outstanding"]) * CARD_OBLIGATION_PCT / 100
+    return float(loan["emi"])
 
 # Longest tenure assumed for a fresh loan of each type, in months.
 DEFAULT_NEW_TENURE = {
@@ -437,17 +463,15 @@ def _move_loan(loan, offer, score, age_cap=None, tenure_cap=None):
 #   tiers            (max loan amount, min salary, tenure in months): the
 #                    customer gets the longest tenure of any tier they meet
 #   soft_max_amount  above this (up to the top tier) the bank decides case by case
-#   foir             all EMIs after the move within this share of salary
-#   foir_own_house   higher FOIR allowed only if the customer owns their home
 #   card_bt          can credit cards be moved too?
-#   card_foir / card_tenure   tighter limits when a card is moved
-#   card_obligation_pct / gold_obligation_pct   a card / gold loan the customer
-#                    keeps counts as this % of its balance a month (0 = not counted)
+#   card_tenure      shorter tenure when a card is moved
 #   max_personal / max_transfers   how many loans can be moved
 #   min_emis_paid    EMIs paid on each loan before it can be moved
 #   max_other_lenders  most lenders the customer may still have after the move
 #   address_proof    what the bank may ask for (shown as "to confirm")
 #   perks / notes    shown on the bank's card
+#
+# FOIR is the same for every bank: foir_cap() and foir_obligation() above.
 
 LAKH, CRORE = 1_00_000, 1_00_00_000
 
@@ -456,10 +480,8 @@ BANK_POLICIES = [
         "bank": "Axis Bank", "match": "axis",
         "min_salary": 30_000,
         "tiers": [(50 * LAKH, 75_000, 84), (50 * LAKH, 30_000, 60), (70 * LAKH, 3 * LAKH, 60)],
-        "foir": 0.70,
-        "card_bt": True, "card_foir": 0.65, "card_tenure": 60,
+        "card_bt": True, "card_tenure": 60,
         "card_note": "Credit card must not be converted to EMI",
-        "card_obligation_pct": 4.0, "gold_obligation_pct": 0.0,
         "max_personal": 5, "max_transfers": 6,
         "min_emis_paid": 6,
         "address_proof": "Address proof may be asked (DL, passport, Aadhaar or voter ID)",
@@ -472,9 +494,7 @@ BANK_POLICIES = [
         "bank": "Kotak Mahindra Bank", "match": "kotak",
         "min_salary": 30_000,
         "tiers": [(50 * LAKH, 30_000, 72), (1 * CRORE, 3 * LAKH, 72)],
-        "foir": 0.70,
         "card_bt": False,
-        "card_obligation_pct": 5.0, "gold_obligation_pct": 1.0,
         "max_personal": 5,
         "min_emis_paid": 3,
         "address_proof": "Address proof needed (rental agreement, HR letter, bank statement or Aadhaar)",
@@ -486,9 +506,7 @@ BANK_POLICIES = [
         "bank": "IndusInd Bank", "match": "indus",
         "min_salary": 30_000,
         "tiers": [(50 * LAKH, 30_000, 84), (1 * CRORE, 3 * LAKH, 84)],
-        "foir": 0.65, "foir_own_house": 0.70,
         "card_bt": False,
-        "card_obligation_pct": 5.0, "gold_obligation_pct": 1.0,
         "max_personal": 5,
         "min_emis_paid": 3,
         "address_proof": "Address proof may be asked (rental agreement, HR letter, bank statement or Aadhaar)",
@@ -501,9 +519,7 @@ BANK_POLICIES = [
         "bank": "HDFC Bank", "match": "hdfc",
         "min_salary": 35_000,
         "tiers": [(50 * LAKH, 35_000, 72), (50 * LAKH, 2 * LAKH, 84), (1 * CRORE, 3 * LAKH, 84)],
-        "foir": 0.70,
         "card_bt": False,
-        "card_obligation_pct": 5.0, "gold_obligation_pct": 1.0,
         "max_personal": 3,
         "min_emis_paid": 3,
         "perks": ["No address proof needed",
@@ -517,9 +533,7 @@ BANK_POLICIES = [
         "min_salary": 30_000,
         "tiers": [(50 * LAKH, 30_000, 60), (50 * LAKH, 1 * LAKH, 84)],
         "soft_max_amount": 40 * LAKH,
-        "foir": 0.70,
         "card_bt": True,
-        "card_obligation_pct": 5.0, "gold_obligation_pct": 1.5,
         "max_personal": 5,
         "min_emis_paid": 6,
         "max_other_lenders": 3,
@@ -533,15 +547,6 @@ BANK_POLICIES = [
 def policy_for(bank_name):
     name = (bank_name or "").lower()
     return next((p for p in BANK_POLICIES if p["match"] in name), None)
-
-
-def policy_obligation(loan, policy):
-    """What a loan the customer keeps counts for in the bank's FOIR."""
-    if loan["type"] == "gold":
-        return loan["outstanding"] * policy.get("gold_obligation_pct", 0) / 100
-    if loan["type"] == "credit_card":
-        return loan["outstanding"] * policy.get("card_obligation_pct", 5) / 100
-    return loan["emi"]
 
 
 def apply_policy(policy, offers, loans, profile):
@@ -600,9 +605,9 @@ def apply_policy(policy, offers, loans, profile):
     moved_ids = {id(l) for l in moved}
     kept = [l for l in loans if id(l) not in moved_ids]
 
-    # 3. FOIR after the move: the loans kept (counted the bank's way) + the new EMIs.
-    foir_limit = policy["card_foir"] if has_card and policy.get("card_foir") else policy["foir"]
-    obligations = sum(policy_obligation(l, policy) for l in kept) + sum(m["new_emi"] for m in moves)
+    # 3. FOIR after the move: the loans kept + the new EMIs, within the cap for this salary.
+    foir_limit = foir_cap(salary)
+    obligations = sum(foir_obligation(l) for l in kept) + sum(m["new_emi"] for m in moves)
     foir = obligations / salary if salary else None
 
     checks = []
@@ -626,12 +631,7 @@ def apply_policy(policy, offers, loans, profile):
         check(None, f"Above {inr(policy['soft_max_amount'])} is case by case (max {inr(top)})")
     if foir is not None:
         pct_now, pct_max = round(foir * 100), round(foir_limit * 100)
-        if foir <= foir_limit:
-            check(True, f"EMIs after the move {pct_now}% of salary (max {pct_max}%)")
-        elif policy.get("foir_own_house") and foir <= policy["foir_own_house"]:
-            check(None, f"EMIs after the move {pct_now}% of salary: allowed only if you live in your own house")
-        else:
-            check(False, f"EMIs after the move {pct_now}% of salary (max {pct_max}%)")
+        check(foir <= foir_limit, f"EMIs after the move {pct_now}% of salary (max {pct_max}%)")
     count = f"{len(moves)} loan{'s' if len(moves) != 1 else ''} moved (up to {policy['max_personal']} personal loans"
     count += f", {policy['max_transfers']} in all)" if policy.get("max_transfers") else ")"
     if skipped:
@@ -788,12 +788,13 @@ def savings_finder(loans, offers):
 
 # -------------------------------------------------------------- fresh loan
 
-def eligibility(salary, loans, offers, loan_type="personal", foir=DEFAULT_FOIR):
-    """Rough room for a new loan: banks keep all EMIs within ~FOIR of take-home pay."""
+def eligibility(salary, loans, offers, loan_type="personal", foir=None):
+    """Room for a new loan: all obligations (foir_obligation) stay within the FOIR cap for this salary."""
     salary = float(salary or 0)
     if salary <= 0:
         return None
-    current_emi = sum(l["emi"] for l in loans)
+    foir = foir_cap(salary) if foir is None else foir
+    current_emi = sum(foir_obligation(l) for l in loans)
     room = salary * foir - current_emi
     tenure = DEFAULT_NEW_TENURE.get(loan_type, 60)
     candidates = [o for o in offers if o.get("product") == loan_type and o.get("active", True)]

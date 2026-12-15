@@ -3,26 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Privacy | Credwise</title>
+  <title>Privacy policy | Credwise</title>
+  <meta name="description" content="How Credwise collects, uses and protects your data, in plain words.">
+  <meta name="theme-color" content="#087337">
   <link rel="icon" href="{{ url_for('static', filename='m/icons/icon-192.png') }}" type="image/png">
-  <style>
-    body { margin: 0; background: #fff; color: #0b0b0c; font: 16px/1.6 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
-    header { position: sticky; top: 0; display: flex; align-items: center; gap: 10px; padding: 14px 20px; background: #fff; border-bottom: 1px solid #e4e4e8; }
-    header a { color: #087337; font-weight: 700; text-decoration: none; }
-    header .brand { font-size: 20px; letter-spacing: -0.02em; }
-    header .back { margin-left: auto; font-size: 15px; }
-    article { max-width: 680px; margin: 0 auto; padding: 8px 20px 48px; }
-    h1 { font-size: 26px; line-height: 1.25; margin: 22px 0 6px; }
-    h2 { font-size: 18px; margin: 26px 0 6px; color: #087337; }
-    p { margin: 0 0 10px; }
-    .prose-lede { color: #5e5e66; }
-    a { color: #087337; }
-    .fine { margin-top: 26px; font-size: 13.5px; color: #5e5e66; }
-  </style>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Onest:wght@400..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='site/site.css') }}?v={{ v }}">
 </head>
 <body>
-  <header><a class="brand" href="/"><img src="{{ url_for('static', filename='m/logo.svg') }}" alt="" width="26" height="26" style="vertical-align:-6px;margin-right:6px">credwise</a><a class="back" href="/app">Back to the app</a></header>
-<article>
+
+{% set home = "/" %}
+{% include "_site_nav.html" %}
+
+<main>
+<article class="wrap prose">
   <h1>How Credwise uses your data</h1>
   <p class="prose-lede">In plain words. If anything here is unclear, ask us before you add your loans.</p>
 
@@ -58,12 +54,16 @@
   {% endif %}
 
   <h2>Grievance officer</h2>
-  <p>If you have a complaint about Credwise or how your data is handled, contact our grievance officer{% if legal.grievance_name %}, {{ legal.grievance_name }}{% endif %}{% if legal.grievance_email %}, at <a href="mailto:{{ legal.grievance_email }}">{{ legal.grievance_email }}</a>{% endif %}{% if legal.grievance_phone %}{% if legal.grievance_email %} or{% else %} on{% endif %} <a href="tel:+{{ legal.grievance_phone }}">{{ legal.grievance_phone | phone }}</a>{% endif %}. We reply within 7 working days. If a complaint is about a loan, you can also contact the bank or NBFC that gave it.</p>
+  <p>If you have a complaint about Credwise or how your data is handled, contact our grievance officer{% if legal.grievance_email %} at <a href="mailto:{{ legal.grievance_email }}">{{ legal.grievance_email }}</a>{% endif %}. We reply within 7 working days. If a complaint is about a loan, you can also contact the bank or NBFC that gave it.</p>
 
   <h2>Contact</h2>
   <p>{{ legal.company }}{% if legal.address %}, {{ legal.address }}{% endif %}{% if legal.support_email %}. Email <a href="mailto:{{ legal.support_email }}">{{ legal.support_email }}</a>{% endif %}{% if legal.support_phone %}. Call <a href="tel:+{{ legal.support_phone }}">{{ legal.support_phone | phone }}</a>{% endif %}.</p>
 
   <p class="fine">Figures in Credwise are estimates based on what you enter and the lender rates we have on file. Final rates, fees and approval are decided by the bank.</p>
 </article>
+</main>
+
+{% include "_site_foot.html" %}
+<script src="{{ url_for('static', filename='site/site.js') }}?v={{ v }}"></script>
 </body>
 </html>

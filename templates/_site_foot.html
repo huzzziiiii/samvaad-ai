@@ -1,0 +1,31 @@
+{# Website footer, shared by every website page. #}
+<footer class="foot">
+  <div class="wrap foot-in">
+    <div>
+      <a class="logo logo-light" href="/"><img src="{{ url_for('static', filename='m/logo.svg') }}" alt="" width="26" height="26">credwise</a>
+      <p class="foot-note">Credwise is not a lender. Loans are given only by RBI-regulated banks and NBFCs.</p>
+    </div>
+    <div class="foot-cols">
+      <div>
+        <b>Credwise</b>
+        <a href="/app">Sign in</a>
+        <a href="{{ home }}#emi">EMI calculator</a>
+        <a href="{{ home }}#faq">FAQ</a>
+      </div>
+      <div>
+        <b>Legal</b>
+        <a href="/privacy">Privacy policy</a>
+        <a href="/delete-account">Delete my account</a>
+      </div>
+      {% if legal.support_phone or legal.support_email or legal.address %}
+      <div>
+        <b>Contact</b>
+        {% if legal.support_phone %}<a href="tel:+{{ legal.support_phone }}">{{ legal.support_phone | phone }}</a>{% endif %}
+        {% if legal.support_email %}<a href="mailto:{{ legal.support_email }}">{{ legal.support_email }}</a>{% endif %}
+        {% if legal.address %}<span>{{ legal.address }}</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="wrap foot-base">© {{ year }} {{ legal.company }}</div>
+</footer>

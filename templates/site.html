@@ -18,29 +18,8 @@
 </head>
 <body>
 
-<header class="nav" id="top">
-  <div class="wrap nav-in">
-    <a class="logo" href="/"><img src="{{ url_for('static', filename='m/logo.svg') }}" alt="" width="30" height="30">credwise</a>
-    <nav class="links" id="links" aria-label="Main">
-      <a href="#how">How it works</a>
-      <a href="#emi">EMI calculator</a>
-      {% if partners %}<a href="#banks">Banks</a>{% endif %}
-      <a href="#faq">FAQ</a>
-      {% if not user %}<a class="only-phone" href="/app">Sign in</a>{% endif %}
-    </nav>
-    <div class="nav-cta">
-      {% if user %}
-        <a class="btn btn-solid" href="/app">My account</a>
-      {% else %}
-        <a class="btn btn-quiet" href="/app">Sign in</a>
-        <a class="btn btn-solid" href="/app?signup=1">Sign up free</a>
-      {% endif %}
-      <button class="menu-btn" type="button" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="links">
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-      </button>
-    </div>
-  </div>
-</header>
+{% set home = "" %}
+{% include "_site_nav.html" %}
 
 <main>
   <!-- Hero -->
@@ -170,7 +149,7 @@
           <div class="kinds" role="tablist" aria-label="Loan type">
             <button type="button" role="tab" data-kind="home">Home</button>
             <button type="button" role="tab" data-kind="personal" class="on">Personal</button>
-            <button type="button" role="tab" data-kind="car">Car</button>
+            <button type="button" role="tab" data-kind="business">Business</button>
           </div>
           <div class="field">
             <label for="amt-in">Loan amount</label>
@@ -291,37 +270,7 @@
   </section>
 </main>
 
-<footer class="foot">
-  <div class="wrap foot-in">
-    <div>
-      <a class="logo logo-light" href="/"><img src="{{ url_for('static', filename='m/logo.svg') }}" alt="" width="26" height="26">credwise</a>
-      <p class="foot-note">Credwise is not a lender. Loans are given only by RBI-regulated banks and NBFCs.</p>
-    </div>
-    <div class="foot-cols">
-      <div>
-        <b>Credwise</b>
-        <a href="/app">Sign in</a>
-        <a href="#emi">EMI calculator</a>
-        <a href="#faq">FAQ</a>
-      </div>
-      <div>
-        <b>Legal</b>
-        <a href="/privacy">Privacy policy</a>
-        <a href="/delete-account">Delete my account</a>
-      </div>
-      {% if legal.support_phone or legal.support_email or legal.grievance_name or legal.address %}
-      <div>
-        <b>Contact</b>
-        {% if legal.support_phone %}<a href="tel:+{{ legal.support_phone }}">{{ legal.support_phone | phone }}</a>{% endif %}
-        {% if legal.support_email %}<a href="mailto:{{ legal.support_email }}">{{ legal.support_email }}</a>{% endif %}
-        {% if legal.grievance_name %}<span>Grievance officer: {{ legal.grievance_name }}{% if legal.grievance_phone %}, {{ legal.grievance_phone | phone }}{% endif %}</span>{% endif %}
-        {% if legal.address %}<span>{{ legal.address }}</span>{% endif %}
-      </div>
-      {% endif %}
-    </div>
-  </div>
-  <div class="wrap foot-base">© {{ year }} {{ legal.company }}</div>
-</footer>
+{% include "_site_foot.html" %}
 
 <script src="{{ url_for('static', filename='lenders.js') }}?v={{ v }}"></script>
 <script src="{{ url_for('static', filename='site/site.js') }}?v={{ v }}"></script>

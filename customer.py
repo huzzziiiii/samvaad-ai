@@ -112,9 +112,11 @@ def legal_info():
         "address": os.getenv("COMPANY_ADDRESS", ""),
         "support_email": os.getenv("SUPPORT_EMAIL", ""),
         "support_phone": support_phone,
-        "grievance_name": os.getenv("GRIEVANCE_NAME", ""),
+        # Grievance officer's name and phone are hidden until Credwise appoints one;
+        # to show them again: os.getenv("GRIEVANCE_NAME") / digits(os.getenv("GRIEVANCE_PHONE")).
+        "grievance_name": "",
         "grievance_email": os.getenv("GRIEVANCE_EMAIL", "") or os.getenv("SUPPORT_EMAIL", ""),
-        "grievance_phone": digits(os.getenv("GRIEVANCE_PHONE")) or support_phone,
+        "grievance_phone": "",
     }
 
 
@@ -139,7 +141,9 @@ def partner_names(store):
 @bp.route("/privacy")
 def privacy():
     store = get_store()
-    return render_template("privacy.html", active="privacy", legal=legal_info(), partners=partner_names(store))
+    from datetime import date
+    return render_template("privacy.html", active="privacy", legal=legal_info(), partners=partner_names(store),
+                           v=_asset_version(), user=auth.current_user(), year=date.today().year)
 
 
 @bp.route("/delete-account")
@@ -495,13 +499,13 @@ def savings():
     profile = store.get_profile(uid) or {}
     bank_offers = offers(store)
     new_type = request.args.get("type") or "personal"
-    if new_type not in L.LOAN_TYPES:
+    if new_type not in L.OFFERED_TYPES:
         new_type = "personal"
     return jsonify({
         "transfers": L.savings_finder(loans, bank_offers),
         "eligibility": L.eligibility(profile.get("salary"), loans, bank_offers, new_type),
         "salary": profile.get("salary"),
-        "fresh_types": sorted({o["product"] for o in bank_offers}),
+        "fresh_types": sorted({o["product"] for o in bank_offers} & set(L.OFFERED_TYPES)),
     })
 
 
@@ -571,7 +575,7 @@ def new_request():
                                       "processing_fee": mine["fees"], "foreclosure_charge": 0,
                                       "best": case, "cautious": case})
     elif kind == "fresh_loan":
-        loan_type = data.get("loan_type") if data.get("loan_type") in L.LOAN_TYPES else "personal"
+        loan_type = data.get("loan_type") if data.get("loan_type") in L.OFFERED_TYPES else "personal"
         details.update(loan_type=loan_type,
                        amount_wanted=data.get("amount"),
                        eligibility=L.eligibility(profile.get("salary"), loans, bank_offers, loan_type))
@@ -691,7 +695,7 @@ def home_data():
     if loans:
         for extra in (2000, 5000, 10000):
             plans[str(extra)] = L.payoff_plan(loans, extra, "avalanche")
-    products = sorted({o["product"] for o in bank_offers})
+    products = sorted({o["product"] for o in bank_offers} & set(L.OFFERED_TYPES))
     elig = {t: L.eligibility(profile.get("salary"), loans, bank_offers, t) for t in products} if profile.get("salary") else {}
     from core import report
     return jsonify({
@@ -716,7 +720,8 @@ def home_data():
 def bank_list(bank_offers):
     """Every active partner bank, grouped by loan type, lowest rate first."""
     out = []
-    for key, label in L.LOAN_TYPES.items():
+    for key in L.OFFERED_TYPES:
+        label = L.LOAN_TYPES[key]
         rows = sorted((o for o in bank_offers if o.get("product") == key and o.get("active", True)),
                       key=lambda o: float(o["rate_min"]))
         if rows:

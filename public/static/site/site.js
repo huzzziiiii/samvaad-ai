@@ -38,8 +38,8 @@
   if (!$("amt")) return;
   var KINDS = {
     home:     { min: 100000, max: 50000000, step: 100000, amt: 3000000, rate: 8.5, yrs: 20, maxYrs: 30 },
-    personal: { min: 50000,  max: 5000000,  step: 10000,  amt: 500000,  rate: 11,  yrs: 5,  maxYrs: 7 },
-    car:      { min: 100000, max: 10000000, step: 50000,  amt: 800000,  rate: 9,   yrs: 5,  maxYrs: 8 }
+    personal: { min: 50000,  max: 50000000, step: 10000,  amt: 500000,  rate: 11,  yrs: 5,  maxYrs: 7 },
+    business: { min: 100000, max: 50000000, step: 50000,  amt: 1000000, rate: 14,  yrs: 5,  maxYrs: 10 }
   };
   var s = { kind: "personal", amt: 0, rate: 0, months: 0, years: true };
 
@@ -109,7 +109,7 @@
   $("ten").addEventListener("input", function () { s.months = s.years ? Number(this.value) * 12 : Number(this.value); paint(true); });
   $("amt-in").addEventListener("input", function () {
     var v = Math.round(num(this.value)); this.value = v ? fmt.format(v) : "";
-    s.amt = Math.min(v, 100000000); paint(false);
+    s.amt = Math.min(v, 50000000); paint(false);
   });
   $("rate-in").addEventListener("input", function () { s.rate = Math.min(num(this.value), 60); paint(false); });
   $("ten-in").addEventListener("input", function () {

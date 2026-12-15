@@ -434,7 +434,8 @@
     curBank = b || null;
     $("abf-title").textContent = b ? b.name : "Add a lender";
     var sel = $("abf-product"); sel.textContent = "";
-    Object.keys(META.loan_types).forEach(function (k) { var o = el("option", null, META.loan_types[k]); o.value = k; sel.appendChild(o); });
+    var products = META.products || META.loan_types;
+    Object.keys(products).forEach(function (k) { var o = el("option", null, products[k]); o.value = k; sel.appendChild(o); });
     sel.value = b ? b.product : "personal";
     $("abf-name").value = b ? b.name : ""; $("abf-min").value = b ? b.rate_min : ""; $("abf-max").value = b && b.rate_max != null ? b.rate_max : "";
     $("abf-fee").value = b && b.processing_fee_pct != null ? b.processing_fee_pct : ""; $("abf-tenure").value = b && b.max_tenure_months ? b.max_tenure_months : "";
