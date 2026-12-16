@@ -455,6 +455,11 @@
         <button class="btn-main btn-small" type="button" id="nl-sal-save">Show my limit</button>
       </div>
     </div>
+    <section class="nl-banks" id="nl-banks-box" hidden>
+      <h2>Best banks for you</h2>
+      <p class="sub" id="nl-banks-sub">Lowest rate first. Tap a bank to choose it.</p>
+      <ol class="bk-list" id="nl-banks"></ol>
+    </section>
     <p class="err" id="nl-err" role="alert"></p>
 
     <div class="dock">
@@ -636,6 +641,21 @@
       <p><b>Your rates are already good</b>None of our partner banks would save you money right now, after fees. We'll keep checking as rates change.</p>
       <button class="btn-main btn-small" type="button" data-call>Talk to an executive</button>
     </div>
+    <section class="bk-more">
+      <h2>Other options</h2>
+      <div class="options">
+        <button class="option" type="button" id="bk-consol">
+          <span class="option-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><path d="M6 8h8l4 8M6 24h8l4-8h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M23 12l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <b>Consolidate loans</b>
+          <span>Merge several loans into one EMI, at a lower rate</span>
+        </button>
+        <button class="option" type="button" data-service="fresh_loan">
+          <span class="option-icon" aria-hidden="true"><svg viewBox="0 0 32 32" width="28" height="28"><rect x="5" y="9" width="22" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 13v7M12.5 16.5h7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>
+          <b>Take a fresh loan</b>
+          <span>Best banks for your salary, lowest rate first</span>
+        </button>
+      </div>
+    </section>
     <p class="fine-inline">Rates are estimates from each bank's rate card, matched to your CIBIL score. Savings count the bank's processing fee and your current lender's foreclosure charge. The bank decides the final rate.</p>
 
     <div class="dock">

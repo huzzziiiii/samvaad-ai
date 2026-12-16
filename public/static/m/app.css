@@ -1059,3 +1059,16 @@ body { font-family: "Onest", -apple-system, "Segoe UI", Roboto, "Helvetica Neue"
 .emi-sched th:first-child, .emi-sched td:first-child { text-align: left; }
 .emi-sched thead th { position: sticky; top: 0; background: #fff; color: var(--ink-2); font-weight: 600; border-bottom: 1px solid var(--line); }
 .emi-sched tbody tr:nth-child(even) { background: var(--fill); }
+
+/* Fresh loan: banks under the FOIR rule */
+.nl-banks { margin-top: 22px; }
+.nl-banks h2 { margin: 0; font-family: var(--display); font-size: 19px; letter-spacing: -0.01em; }
+.nl-banks > .sub { margin: 4px 0 12px; color: var(--ink-2); font-size: 13.5px; }
+.nl-bank { cursor: pointer; }
+.nl-bank:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+.nl-over:not(.bk-top) { opacity: .75; }
+.bk-nums i.nl-bad { color: #b3261e; }
+/* Best banks page: other options */
+.bk-more { margin: 22px 0 6px; }
+.bk-more h2 { margin: 0 0 10px; font-family: var(--display); font-size: 19px; letter-spacing: -0.01em; }
+

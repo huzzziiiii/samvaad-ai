@@ -47,17 +47,17 @@ DEFAULT_FORECLOSURE_PCT = {
     "other": 3.0,
 }
 
-# FOIR (fixed obligations to income ratio), as in Credwise's FOIR calculator sheet:
-#   FOIR = (EMIs of loans kept + 5% of each credit card's outstanding + new EMI)
-#          / monthly net take-home
-# The cap depends on take-home pay. Every customer is treated as working at a
-# Super A / A / B / C company.
-CARD_OBLIGATION_PCT = 5.0
+# FOIR (fixed obligations to income ratio):
+#   FOIR = (obligations of the loans the customer keeps + new EMI) / monthly take-home
+# Obligations: the EMI of a home or vehicle loan, and 1% of a gold loan's
+# outstanding. Other loans are not counted.
+# The cap depends on take-home pay: 70% from ₹70,000 a month, 60% below.
+OBLIGATED_EMI_TYPES = ("home", "car", "two_wheeler")
+GOLD_OBLIGATION_PCT = 1.0
 FOIR_SLABS = [          # (take-home below, max FOIR)
-    (25_000, 0.60),
-    (35_000, 0.70),
+    (70_000, 0.60),
 ]
-FOIR_TOP = 0.75         # take-home ₹35K and above
+FOIR_TOP = 0.70         # take-home ₹70K and above
 
 
 def foir_cap(salary):
@@ -67,10 +67,13 @@ def foir_cap(salary):
 
 
 def foir_obligation(loan):
-    """What one loan the customer keeps counts for in FOIR: its EMI, or 5% of a card's outstanding."""
-    if loan["type"] == "credit_card":
-        return float(loan["outstanding"]) * CARD_OBLIGATION_PCT / 100
-    return float(loan["emi"])
+    """What one loan the customer keeps counts for in FOIR: a home or vehicle loan's EMI,
+    1% of a gold loan's outstanding, nothing for other loans."""
+    if loan["type"] in OBLIGATED_EMI_TYPES:
+        return float(loan["emi"])
+    if loan["type"] == "gold":
+        return float(loan["outstanding"]) * GOLD_OBLIGATION_PCT / 100
+    return 0.0
 
 # Longest tenure assumed for a fresh loan of each type, in months.
 DEFAULT_NEW_TENURE = {
@@ -788,8 +791,14 @@ def savings_finder(loans, offers):
 
 # -------------------------------------------------------------- fresh loan
 
-def eligibility(salary, loans, offers, loan_type="personal", foir=None):
-    """Room for a new loan: all obligations (foir_obligation) stay within the FOIR cap for this salary."""
+def eligibility(salary, loans, offers, loan_type="personal", foir=None, cibil_score=None):
+    """Fresh loan: how much each bank would lend under the FOIR rule, cheapest rate first.
+
+    Room for the new EMI = take-home x FOIR cap - obligations of the loans the
+    customer keeps (foir_obligation: home and vehicle EMIs, 1% of gold). Each
+    bank's maximum is the loan that room pays off at the customer's likely
+    rate over the bank's tenure. Banks are ranked by that rate, lowest first.
+    """
     salary = float(salary or 0)
     if salary <= 0:
         return None
@@ -803,22 +812,25 @@ def eligibility(salary, loans, offers, loan_type="personal", foir=None):
         "salary": round(salary, 0),
         "current_emi": round(current_emi, 0),
         "foir_pct": round(foir * 100),
+        "foir_now": round(current_emi / salary * 100),
         "emi_room": round(max(0.0, room), 0),
         "tenure_months": tenure,
         "offers": [],
     }
-    if room <= 0:
-        return result
     for o in candidates:
         t = min(tenure, int(o.get("max_tenure_months") or tenure))
+        rate = likely_rate(o, cibil_score)
         result["offers"].append({
             "bank": o["name"],
             "bank_id": o.get("id"),
+            "rate": rate,
             "rate_min": float(o["rate_min"]),
+            "rate_max": float(o.get("rate_max") or o["rate_min"]),
+            "fee_pct": float(o.get("processing_fee_pct") or 0),
             "tenure_months": t,
-            "max_amount": round(max_principal(room, float(o["rate_min"]), t), -3),
+            "max_amount": round(max_principal(room, rate, t), -3) if room > 0 else 0,
         })
-    result["offers"].sort(key=lambda x: -x["max_amount"])
+    result["offers"].sort(key=lambda x: (x["rate"], -x["max_amount"]))
     return result
 
 

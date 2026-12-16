@@ -740,7 +740,7 @@
     ["business", "Business", '<rect x="3.5" y="7.5" width="17" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 7.5V5h6v2.5" fill="none" stroke="currentColor" stroke-width="2"/>']
   ];
   var NL_CHIPS = { personal: [100000, 300000, 500000], home: [2000000, 3000000, 5000000], business: [300000, 500000, 1000000] };
-  var nl = { type: null, label: "", max: null };
+  var nl = { type: null, label: "", max: null, elig: null, bank: null };
 
   function openNlTypes() {
     var g = $("nl-types"); g.textContent = "";
@@ -760,6 +760,50 @@
   function syncChips() {
     var v = amountValue();
     $("nl-chips").querySelectorAll(".chip").forEach(function (c) { c.setAttribute("aria-pressed", String(Number(c.dataset.v) === v)); });
+    paintNlBanks();
+  }
+
+  // Fresh loan: every bank under the FOIR rule (core/loans.py eligibility), lowest rate first.
+  // For the amount typed: the EMI at that bank and FOIR after = (obligations now + that EMI) / take-home.
+  function nlQuote(o, v) {
+    var e = nl.elig, emi = v > 0 ? emiOf(v, o.rate, o.tenure_months) : 0;
+    var foir = e && e.salary ? Math.round(100 * (e.current_emi + emi) / e.salary) : null;
+    return { emi: emi, foir: foir, ok: foir == null || foir <= e.foir_pct };
+  }
+  function paintNlBanks() {
+    var e = nl.elig, box = $("nl-banks-box"), ol = $("nl-banks");
+    ol.textContent = "";
+    if (!e || !e.offers || !e.offers.length) { box.hidden = true; nl.bank = null; return; }
+    box.hidden = false;
+    var v = amountValue();
+    if (nl.bank && !e.offers.some(function (o) { return o.bank_id === nl.bank.bank_id; })) nl.bank = null;
+    $("nl-banks-sub").textContent = v
+      ? "Lowest rate first. EMI and FOIR for " + inr(v) + "; the limit is " + e.foir_pct + "% of your take-home pay."
+      : "Lowest rate first. Enter an amount to see your EMI at each bank.";
+    e.offers.forEach(function (o, i) {
+      var q = nlQuote(o, v), picked = nl.bank && nl.bank.bank_id === o.bank_id;
+      var li = el("li", "bk nl-bank" + (picked ? " bk-top" : "") + (v && !q.ok ? " nl-over" : ""));
+      li.setAttribute("role", "radio"); li.setAttribute("aria-checked", String(!!picked)); li.tabIndex = 0;
+      var head = el("div", "bk-head");
+      head.appendChild(lenderMark(o.bank));
+      var nm = el("div"); nm.appendChild(el("b", null, o.bank));
+      nm.appendChild(el("span", null, "About " + pct(o.rate) + " a year · up to " + Math.round(o.tenure_months / 12) + " yrs" + (o.fee_pct ? " · fee " + pct(o.fee_pct) : "")));
+      head.appendChild(nm);
+      if (i === 0) head.appendChild(el("span", "bk-badge", "Lowest rate"));
+      li.appendChild(head);
+      var nums = el("div", "bk-nums");
+      var a = el("div"); a.appendChild(el("span", null, "You can borrow up to"));
+      a.appendChild(el("b", null, o.max_amount ? inr(o.max_amount) : "₹0"));
+      a.appendChild(el("i", null, o.max_amount ? "within your FOIR limit" : "no room under your FOIR limit"));
+      var b = el("div"); b.appendChild(el("span", null, "EMI"));
+      b.appendChild(el("b", null, v ? inr(q.emi) + "/mo" : "—"));
+      b.appendChild(el("i", v && !q.ok ? "nl-bad" : null, v ? "FOIR " + q.foir + "%" + (q.ok ? "" : ", over " + e.foir_pct + "%") : "enter an amount"));
+      nums.appendChild(a); nums.appendChild(b); li.appendChild(nums);
+      function pick() { nl.bank = o; paintNlBanks(); }
+      li.addEventListener("click", pick);
+      li.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } });
+      ol.appendChild(li);
+    });
   }
 
   function paintElig() {
@@ -767,7 +811,8 @@
     var e = (D.eligibility || {})[nl.type];
     var maxBox = $("nl-max").parentNode;
     $("nl-salary").hidden = !!salary;
-    nl.max = null;
+    nl.max = null; nl.elig = salary ? e || null : null;
+    paintNlBanks();
     if (!salary) {
       maxBox.hidden = true;
       $("nl-room").textContent = "Add your monthly take-home salary and we'll show how much banks would usually lend you.";
@@ -781,19 +826,20 @@
     }
     if (!e.emi_room) {
       $("nl-max").textContent = "₹0";
-      $("nl-room").textContent = "Your EMIs already take about half your salary, which is the most banks usually allow. Closing a loan first would help. Our executive can advise.";
+      $("nl-room").textContent = "Your EMIs already take " + e.foir_now + "% of your take-home pay, and banks allow up to " + e.foir_pct + "% for your salary. Closing a loan first would help. Our executive can advise.";
       nl.max = 0;
       return;
     }
     var best = e.offers && e.offers[0];
-    nl.max = best ? best.max_amount : null;
-    $("nl-max").textContent = best ? inr(best.max_amount) : "—";
-    $("nl-room").textContent = "Your EMIs can go up by about " + inr(e.emi_room) + " a month. Banks keep all EMIs within about " + e.foir_pct + "% of your take-home pay." +
-      (best ? " Best offer: " + best.bank + " from " + pct(best.rate_min) + "." : "");
+    var most = (e.offers || []).reduce(function (m, o) { return Math.max(m, o.max_amount); }, 0);
+    nl.max = best ? most : null;
+    $("nl-max").textContent = best ? inr(most) : "—";
+    $("nl-room").textContent = "Your EMIs take " + e.foir_now + "% of your take-home pay today. For your salary banks allow up to " + e.foir_pct +
+      "%, so your EMIs can go up by about " + inr(e.emi_room) + " a month." + (best ? " Lowest rate: " + best.bank + " at about " + pct(best.rate) + "." : "");
   }
 
   function openNlAmount(type, label) {
-    nl.type = type; nl.label = label + " loan";
+    nl.type = type; nl.label = label + " loan"; nl.bank = null;
     $("nl-title").textContent = nl.label;
     var c = $("nl-chips"); c.textContent = "";
     NL_CHIPS[type].forEach(function (v) {
@@ -817,11 +863,18 @@
     var v = amountValue();
     if (v < 10000) { $("nl-err").textContent = "Enter how much you need."; return; }
     $("nl-err").textContent = "";
-    var rows = [["Loan", nl.label], ["Amount", inr(v)]];
-    if (nl.max != null) rows.push(["You can borrow up to", "about " + inr(nl.max)]);
-    if (nl.max != null && v > nl.max) rows.push(["Note", "More than your usual limit. We'll check options."]);
-    openConfirm({ kind: "fresh_loan", doneText: "New loan · " + nl.label + " of " + inr(v), rows: rows,
-                  payload: { loan_type: nl.type, amount: inr(v) } });
+    var rows = [["Loan", nl.label], ["Amount", inr(v)]], payload = { loan_type: nl.type, amount: inr(v) };
+    var o = nl.bank || (nl.elig && nl.elig.offers && nl.elig.offers[0]) || null;
+    if (o) {
+      var q = nlQuote(o, v);
+      rows.push(["Bank", o.bank + " at about " + pct(o.rate)], ["EMI", "about " + inr(q.emi) + " for " + Math.round(o.tenure_months / 12) + " yrs"]);
+      if (q.foir != null) rows.push(["FOIR after", q.foir + "% (limit " + nl.elig.foir_pct + "%)"]);
+      if (!q.ok || v > o.max_amount) rows.push(["Note", "More than this bank usually lends on your salary. We'll check options."]);
+      payload.bank_id = o.bank_id; payload.emi = inr(q.emi); payload.foir_after = q.foir;
+    } else if (nl.max != null) {
+      rows.push(["You can borrow up to", "about " + inr(nl.max)]);
+    }
+    openConfirm({ kind: "fresh_loan", doneText: "New loan · " + nl.label + " of " + inr(v), rows: rows, payload: payload });
   });
 
   // ======================================================== Close faster
@@ -1070,7 +1123,12 @@
   });
 
   // ======================================================== Add a loan
+  // Existing loans can be of any type, not only the ones Credwise arranges.
   var ADD_TYPES = NL_TYPES.concat([
+    ["car", "Car", '<path d="M5 16V12l2-5h10l2 5v4M3.5 16h17" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="7.5" cy="17" r="1.8" fill="currentColor"/><circle cx="16.5" cy="17" r="1.8" fill="currentColor"/>'],
+    ["two_wheeler", "Two-wheeler", '<circle cx="6" cy="16" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18" cy="16" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 16l4-6h5l3 6M13 6h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'],
+    ["education", "Education", '<path d="M2.5 9.5L12 5l9.5 4.5L12 14z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6.5 11.5V16c3 2.2 8 2.2 11 0v-4.5" fill="none" stroke="currentColor" stroke-width="2"/>'],
+    ["gold", "Gold", '<path d="M4 18l2.5-6h11L20 18zM8.5 12l1.5-5h4l1.5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'],
     ["credit_card", "Credit card", '<rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M7 14.5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'],
     ["other", "Other", '<circle cx="6.5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="17.5" cy="12" r="1.6" fill="currentColor"/>']
   ]);
@@ -1635,6 +1693,7 @@
     b.addEventListener("click", function () { SERVICES[b.dataset.service](); });
   });
   $("h-saving-go").addEventListener("click", function () { openBanks(false); });
+  $("bk-consol").addEventListener("click", openConsol);
 
   // ---- Best banks for this customer (lower rate and EMI, matched to their profile)
   function openBanks(afterSave) {

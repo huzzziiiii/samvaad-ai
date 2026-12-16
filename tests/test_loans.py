@@ -68,31 +68,49 @@ def test_transfer_only_when_net_positive():
 
 
 def test_foir_cap_follows_salary_slabs():
-    assert L.foir_cap(20000) == 0.60
-    assert L.foir_cap(25000) == 0.70 and L.foir_cap(34999) == 0.70
-    assert L.foir_cap(35000) == 0.75 and L.foir_cap(238000) == 0.75
+    assert L.foir_cap(20000) == 0.60 and L.foir_cap(69999) == 0.60
+    assert L.foir_cap(70000) == 0.70 and L.foir_cap(238000) == 0.70
 
 
-def test_foir_matches_the_calculator_sheet():
-    # Sheet example: take-home 2,38,000; new loan 30L at 11% for 72 months; no other obligations.
-    new_emi = L.emi(3000000, 11, 72)
+def test_foir_obligations_home_vehicle_emi_and_1pct_gold():
+    new_emi = L.emi(3000000, 11, 72)                           # calculator sheet example
     close(new_emi, 57102.24, 0.01)
-    close(new_emi / 238000, 0.2399, 0.0001)
-    card = L.clean_loan({"type": "credit_card", "outstanding": 38428, "rate": 36, "emi": 3000})
-    home = L.clean_loan({"type": "home", "outstanding": 2242040, "rate": 8.5, "emi": 21000})
-    assert L.foir_obligation(card) == 38428 * 0.05            # card: 5% of outstanding, not its EMI
-    assert L.foir_obligation(home) == 21000                    # loan: its EMI
+    mk = lambda t, out, emi: L.clean_loan({"type": t, "outstanding": out, "rate": 9, "emi": emi})
+    assert L.foir_obligation(mk("home", 2242040, 21000)) == 21000
+    assert L.foir_obligation(mk("car", 400000, 9000)) == 9000
+    assert L.foir_obligation(mk("two_wheeler", 60000, 3000)) == 3000
+    assert L.foir_obligation(mk("gold", 200000, 17500)) == 2000            # 1% of outstanding, not its EMI
+    for t in ("personal", "credit_card", "education", "business", "consumer", "other"):
+        assert L.foir_obligation(mk(t, 100000, 5000)) == 0, t               # not counted
 
 
 def test_eligibility_uses_foir():
     loans = [L.clean_loan({"type": "car", "outstanding": 400000, "rate": 9.5, "emi": 9000}),
-             L.clean_loan({"type": "credit_card", "outstanding": 40000, "rate": 36, "emi": 4000})]
+             L.clean_loan({"type": "gold", "outstanding": 100000, "rate": 9, "emi": 9000}),
+             L.clean_loan({"type": "personal", "outstanding": 300000, "rate": 16, "emi": 10500})]
     offers = [{"id": "a", "name": "Bank A", "product": "personal", "rate_min": 11, "max_tenure_months": 60}]
-    e = L.eligibility(60000, loans, offers, "personal")
-    assert e["foir_pct"] == 75 and e["emi_room"] == 45000 - 9000 - 2000
-    close(e["offers"][0]["max_amount"], round(L.max_principal(34000, 11, 60), -3), 1)
-    assert L.eligibility(30000, loans, offers)["emi_room"] == 21000 - 11000   # 70% slab
+    e = L.eligibility(80000, loans, offers, "personal")
+    assert e["foir_pct"] == 70 and e["emi_room"] == 56000 - 9000 - 1000     # personal loan not counted
+    close(e["offers"][0]["max_amount"], round(L.max_principal(46000, 11, 60), -3), 1)
+    assert L.eligibility(60000, loans, offers)["emi_room"] == 36000 - 10000  # below 70K: 60%
     assert L.eligibility(10000, loans, offers)["emi_room"] == 0
+
+
+def test_fresh_loan_banks_ranked_by_rate_under_foir():
+    loans = [L.clean_loan({"type": "car", "outstanding": 400000, "rate": 9.5, "emi": 9000})]
+    offers = [
+        {"id": "a", "name": "Bank A", "product": "personal", "rate_min": 12, "rate_max": 14, "max_tenure_months": 60},
+        {"id": "b", "name": "Bank B", "product": "personal", "rate_min": 10.5, "rate_max": 13, "max_tenure_months": 72},
+        {"id": "h", "name": "Bank H", "product": "home", "rate_min": 8, "max_tenure_months": 240},
+    ]
+    e = L.eligibility(100000, loans, offers, "personal", cibil_score=780)
+    assert [o["bank"] for o in e["offers"]] == ["Bank B", "Bank A"]        # lowest rate first, home offer left out
+    assert e["offers"][0]["rate"] == 10.5                                    # 750+ CIBIL gets the bottom of the range
+    room = 100000 * 0.70 - 9000
+    assert e["emi_room"] == room and e["foir_now"] == 9
+    close(e["offers"][0]["max_amount"], round(L.max_principal(room, 10.5, 60), -3), 1)   # personal capped at 60 months
+    full = L.eligibility(20000, loans + [L.clean_loan({"type": "home", "outstanding": 900000, "rate": 8, "emi": 8000})], offers)
+    assert full["emi_room"] == 0 and all(o["max_amount"] == 0 for o in full["offers"])   # still listed, nothing to lend
 
 
 def _pl(amount, rate, months, kind="personal"):
@@ -125,11 +143,11 @@ def test_axis_not_first_when_policy_fails():
     assert not any(b["policy_match"] for b in small)            # policy is for loans above ₹10 lakh
     no_salary = L.best_banks(loans, AXIS_TEST_OFFERS, {"cibil_score": 780})
     assert not any(b["policy_match"] for b in no_salary)
-    # FOIR: a big home loan EMI that stays leaves no room under 75%
+    # FOIR: a big home loan EMI that stays leaves no room under 60% (salary below 70K)
     heavy = loans + [L.clean_loan({"type": "home", "outstanding": 3000000, "rate": 8.5, "emi": 26000})]
     tight = L.best_banks(heavy, AXIS_TEST_OFFERS, {"salary": 50000, "cibil_score": 780})
     axis = next(b for b in tight if b["bank"] == "Axis Bank")
-    assert not axis["policy_match"] and axis["foir_after"] > 75
+    assert not axis["policy_match"] and axis["foir_after"] > 60
 
 
 def test_axis_card_moved_means_5_years():
@@ -139,7 +157,7 @@ def test_axis_card_moved_means_5_years():
     axis = banks[0]
     assert axis["bank"] == "Axis Bank" and axis["policy_match"]
     assert axis["policy_tenure_months"] == 60
-    assert any("(max 75%)" in c["text"] for c in axis["policy_checks"])
+    assert any("(max 70%)" in c["text"] for c in axis["policy_checks"])
 
 
 def test_axis_moves_at_most_5_personal_loans():
@@ -187,17 +205,20 @@ def test_hdfc_needs_35k_salary_and_moves_3_loans_at_most():
     assert not poor["policy_match"]
 
 
-def test_policy_foir_uses_the_salary_cap_and_cards_at_5pct():
+def test_policy_foir_uses_the_salary_cap_and_counts_only_home_vehicle_gold():
     loans = [_pl(600000, 16, 60), _pl(500000, 15, 60),
              L.clean_loan({"type": "home", "lender": "SBI", "outstanding": 2000000, "rate": 8.5, "emi": 17000})]
-    e = _policy_entry(loans, [_offer("IndusInd Bank")], {"salary": 60000, "cibil_score": 780}, "IndusInd Bank")
-    assert 65 < e["foir_after"] <= 75, e["foir_after"]              # 75% cap for ₹35K+ take-home
-    assert e["policy_match"], e["policy_checks"]
-    # A card the customer keeps adds 5% of its outstanding: 2L card -> +10K -> over 75%
+    rich = _policy_entry(loans, [_offer("IndusInd Bank")], {"salary": 75000, "cibil_score": 780}, "IndusInd Bank")
+    assert 60 < rich["foir_after"] * 75 / 65 and rich["foir_after"] <= 70 and rich["policy_match"], rich["policy_checks"]
+    poor = _policy_entry(loans, [_offer("IndusInd Bank")], {"salary": 65000, "cibil_score": 780}, "IndusInd Bank")
+    assert poor["foir_after"] > 60 and not poor["policy_match"], poor["foir_after"]          # 60% below 70K
+    # A credit card kept adds nothing; a gold loan kept adds 1% of its outstanding (5L -> +5K)
     card = L.clean_loan({"type": "credit_card", "lender": "SBI Card", "outstanding": 200000, "rate": 36, "emi": 7000})
-    e2 = _policy_entry(loans + [card], [_offer("IndusInd Bank")], {"salary": 60000, "cibil_score": 780}, "IndusInd Bank")
-    assert abs((e2["foir_after"] - e["foir_after"]) - 10000 / 60000 * 100) <= 1      # 5%, not its 7K EMI
-    assert e2["foir_after"] > 75 and not e2["policy_match"], e2["foir_after"]
+    gold = L.clean_loan({"type": "gold", "lender": "Muthoot", "outstanding": 500000, "rate": 12, "emi": 20000})
+    with_card = _policy_entry(loans + [card], [_offer("IndusInd Bank")], {"salary": 75000, "cibil_score": 780}, "IndusInd Bank")
+    assert with_card["foir_after"] == rich["foir_after"]
+    with_gold = _policy_entry(loans + [gold], [_offer("IndusInd Bank")], {"salary": 75000, "cibil_score": 780}, "IndusInd Bank")
+    assert abs((with_gold["foir_after"] - rich["foir_after"]) - 5000 / 75000 * 100) <= 1
 
 
 def test_idfc_lender_limit_and_card_transfer():

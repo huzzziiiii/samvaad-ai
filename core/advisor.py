@@ -157,7 +157,7 @@ def build_context(profile, loans, offers):
             "new_emi_from": L.inr(best["best"]["new_emi"]),
             "fees_counted": f"processing {L.inr(best['processing_fee'])}, foreclosure {L.inr(best['foreclosure_charge'])}",
         })
-    elig = L.eligibility(salary, loans, offers, "personal") if salary else None
+    elig = L.eligibility(salary, loans, offers, "personal", cibil_score=(profile or {}).get("cibil_score")) if salary else None
     banks = L.best_banks(loans, offers, profile or {})
 
     return {
@@ -197,7 +197,7 @@ def build_context(profile, loans, offers):
             "emi_room_per_month": L.inr(elig["emi_room"]),
             "rule": f"banks usually keep all EMIs within about {elig['foir_pct']}% of take-home pay",
             "best_offer": (f"{elig['offers'][0]['bank']}: up to about {L.inr(elig['offers'][0]['max_amount'])} "
-                           f"from {pct(elig['offers'][0]['rate_min'])} over {elig['offers'][0]['tenure_months']} months")
+                           f"at about {pct(elig['offers'][0]['rate'])} over {elig['offers'][0]['tenure_months']} months")
                           if elig and elig["offers"] else "no offer configured",
         } if elig else "salary not given"),
     }

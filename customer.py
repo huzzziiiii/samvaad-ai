@@ -128,11 +128,12 @@ bp.add_app_template_filter(phone_display, "phone")
 
 
 def partner_names(store):
-    """Banks and NBFCs Credwise works with: the active lenders in the bank list."""
+    """Banks and NBFCs Credwise works with: active lenders with a personal, business or home loan offer."""
     try:
         # placeholder offers from the starter schema ("Sample Bank A") are never shown publicly
         names = {b["name"].strip() for b in store.list_banks(active_only=True)
-                 if b.get("name") and "sample" not in b["name"].lower()}
+                 if b.get("name") and "sample" not in b["name"].lower()
+                 and b.get("product") in L.OFFERED_TYPES}
     except Exception:
         names = set()
     return sorted(names, key=str.lower)
@@ -503,7 +504,7 @@ def savings():
         new_type = "personal"
     return jsonify({
         "transfers": L.savings_finder(loans, bank_offers),
-        "eligibility": L.eligibility(profile.get("salary"), loans, bank_offers, new_type),
+        "eligibility": L.eligibility(profile.get("salary"), loans, bank_offers, new_type, cibil_score=profile.get("cibil_score")),
         "salary": profile.get("salary"),
         "fresh_types": sorted({o["product"] for o in bank_offers} & set(L.OFFERED_TYPES)),
     })
@@ -576,9 +577,11 @@ def new_request():
                                       "best": case, "cautious": case})
     elif kind == "fresh_loan":
         loan_type = data.get("loan_type") if data.get("loan_type") in L.OFFERED_TYPES else "personal"
-        details.update(loan_type=loan_type,
-                       amount_wanted=data.get("amount"),
-                       eligibility=L.eligibility(profile.get("salary"), loans, bank_offers, loan_type))
+        elig = L.eligibility(profile.get("salary"), loans, bank_offers, loan_type, cibil_score=profile.get("cibil_score"))
+        details.update(loan_type=loan_type, amount_wanted=data.get("amount"), eligibility=elig)
+        bank = next((o for o in (elig or {}).get("offers", []) if o["bank_id"] == data.get("bank_id")), None)
+        if bank:  # the bank the customer picked on the fresh-loan screen
+            details.update(offer={**bank, "emi": data.get("emi"), "foir_after": data.get("foir_after")})
     elif kind == "payoff_help":
         details.update(plan=L.payoff_plan(loans, float(data.get("extra") or 0)))
     elif kind == "consolidation":
@@ -696,7 +699,7 @@ def home_data():
         for extra in (2000, 5000, 10000):
             plans[str(extra)] = L.payoff_plan(loans, extra, "avalanche")
     products = sorted({o["product"] for o in bank_offers} & set(L.OFFERED_TYPES))
-    elig = {t: L.eligibility(profile.get("salary"), loans, bank_offers, t) for t in products} if profile.get("salary") else {}
+    elig = {t: L.eligibility(profile.get("salary"), loans, bank_offers, t, cibil_score=profile.get("cibil_score")) for t in products} if profile.get("salary") else {}
     from core import report
     return jsonify({
         "user": auth.current_user(),
