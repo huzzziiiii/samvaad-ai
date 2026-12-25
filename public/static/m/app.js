@@ -1063,9 +1063,10 @@
       var f = el("div", "found-fields three");
       var card = l.type === "credit_card";
       f.appendChild(miniField("Left to pay", l.outstanding, "e.g. 250000", function (v) { l.outstanding = v; }, true));
-      f.appendChild(miniField("Rate %", l.rate, card ? "e.g. 36" : "e.g. 14", function (v) { l.rate = v; }, true));
-      f.appendChild(miniField(card ? "Pay / month" : "EMI", l.emi, card ? "Optional" : "e.g. 10500", function (v) { l.emi = v; }, !card));
+      f.appendChild(miniField("Rate %", l.rate, card ? "e.g. 36" : "e.g. 14", function (v) { l.rate = v; l.rate_estimated = false; }, true, l.rate_estimated));
+      f.appendChild(miniField(card ? "Pay / month" : "EMI", l.emi, card ? "Optional" : "e.g. 10500", function (v) { l.emi = v; l.emi_estimated = false; }, !card, l.emi_estimated));
       li.appendChild(f);
+      if (l.reported_emi && l.emi_estimated) li.appendChild(el("p", "found-note", "Your report shows ₹" + fmt.format(l.reported_emi) + " a month, which only covers the interest. We used the EMI that would repay this loan in a usual loan period."));
       var rm = el("button", "found-remove"); rm.type = "button"; rm.textContent = "Loan closed? Remove it";
       rm.addEventListener("click", function () {
         l.keep = !l.keep; li.classList.toggle("off", !l.keep);
@@ -1082,17 +1083,20 @@
     show("screen-found"); window.scrollTo(0, 0);
   }
   var fmtRate = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
-  function miniField(label, value, ph, onSet, needed) {
+  function miniField(label, value, ph, onSet, needed, estimated) {
     var f = /rate/i.test(label) ? fmtRate : fmt;
     var w = el("label", "mini-field" + (needed && !value ? " need" : ""));
     var lab = el("span", null, label);
-    if (value) { var ck = el("span", "from-report", " ✓"); ck.title = "From your CIBIL report"; lab.appendChild(ck); }
+    var est = null;
+    if (value && estimated) { est = el("span", "estimated", " (est.)"); est.title = "Our estimate. Change it if you know the exact number"; lab.appendChild(est); }
+    else if (value) { var ck = el("span", "from-report", " ✓"); ck.title = "From your CIBIL report"; lab.appendChild(ck); }
     w.appendChild(lab);
     var inp = el("input"); inp.type = "text"; inp.inputMode = "decimal"; inp.placeholder = ph;
     if (value) inp.value = f.format(value);
     inp.addEventListener("input", function () {
       var v = parseFloat(inp.value.replace(/[^0-9.]/g, "")) || null;
       onSet(v); w.classList.toggle("need", !!needed && !v);
+      if (est) { est.remove(); est = null; }
     });
     inp.addEventListener("blur", function () {
       var v = parseFloat(inp.value.replace(/[^0-9.]/g, ""));
@@ -1116,7 +1120,8 @@
       return;
     }
     var btn = this; busy(btn, true);
-    api("POST", "/api/loans/bulk", { loans: keep.map(function (l) { return { type: l.type, lender: l.lender, outstanding: l.outstanding, rate: l.rate, emi: l.emi || "" }; }) })
+    api("POST", "/api/loans/bulk", { loans: keep.map(function (l) { return { type: l.type, lender: l.lender, outstanding: l.outstanding, rate: l.rate, emi: l.emi || "",
+      rate_estimated: !!l.rate_estimated, emi_estimated: !!l.emi_estimated }; }) })
       .then(loadHome).then(function () { openBanks(true); toast(keep.length + " loan" + (keep.length === 1 ? "" : "s") + " saved from your CIBIL report."); })
       .catch(function (err) { toast(err.message); if (err.data && err.data.index != null && keep[err.data.index]) keep[err.data.index]._li.scrollIntoView({ block: "center" }); })
       .finally(function () { busy(btn, false); });

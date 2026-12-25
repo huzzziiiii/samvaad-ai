@@ -439,8 +439,12 @@ def add_loans_bulk():
             return jsonify({"error": f"{name} ({raw.get('lender') or 'no lender'}): {exc}", "index": i}), 400
     for loan in cleaned:
         store.add_loan(user_id(), loan)
-    log(store, "loan_added", f"{len(cleaned)} loan{'s' if len(cleaned) != 1 else ''} from CIBIL report: " +
-        "; ".join(loan_line(l) for l in cleaned)[:280], {"loans": cleaned, "source": "cibil"})
+    # Tell the Credwise team which numbers the app estimated, so they confirm them with the customer.
+    estimated = [[k for k in ("rate", "emi") if raw.get(k + "_estimated") is True] for raw in items[:25]]
+    n_est = sum(1 for e in estimated if e)
+    log(store, "loan_added", f"{len(cleaned)} loan{'s' if len(cleaned) != 1 else ''} from CIBIL report" +
+        (f" ({n_est} with estimated rate or EMI)" if n_est else "") + ": " +
+        "; ".join(loan_line(l) for l in cleaned)[:280], {"loans": cleaned, "source": "cibil", "estimated": estimated})
     return jsonify(_loans_payload(store, user_id()))
 
 

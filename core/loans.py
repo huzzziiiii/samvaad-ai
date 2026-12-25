@@ -202,6 +202,78 @@ def clean_loan(raw):
     }
 
 
+# ---------------------------------------------- filling gaps in a CIBIL report
+
+# Credit reports often leave out the interest rate and the EMI. These typical
+# yearly rates and full loan lengths (months) are ASSUMPTIONS used to fill the
+# gap. The app labels every number that comes from them as an estimate.
+TYPICAL_RATE = {
+    "personal": 14.0, "home": 8.75, "car": 9.5, "two_wheeler": 13.0, "credit_card": 42.0,
+    "education": 10.5, "gold": 11.0, "business": 16.0, "consumer": 15.0, "other": 14.0,
+}
+TYPICAL_TENURE = {
+    "personal": 60, "home": 240, "car": 60, "two_wheeler": 36, "credit_card": 24,
+    "education": 84, "gold": 12, "business": 48, "consumer": 12, "other": 48,
+}
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+
+
+def _months_since(opened, today):
+    """'Mar 2025' -> months from then to today, or None."""
+    parts = str(opened or "").strip().lower().split()
+    if len(parts) != 2 or parts[0][:3] not in _MONTHS or not parts[1].isdigit():
+        return None
+    return max(0, (today.year - int(parts[1])) * 12 + today.month - 1 - _MONTHS.index(parts[0][:3]))
+
+
+def _solve_rate(principal, months, payment):
+    """Yearly rate at which `payment` repays `principal` in `months`; None if unrealistic."""
+    if payment * months <= principal:
+        return None
+    lo, hi = 0.0, 60.0
+    if emi(principal, hi, months) < payment:
+        return None
+    for _ in range(50):
+        mid = (lo + hi) / 2
+        if emi(principal, mid, months) < payment:
+            lo = mid
+        else:
+            hi = mid
+    return round(hi, 1) if 5 <= hi <= 45 else None
+
+
+def estimate_missing(account, today):
+    """Fill a report account's missing rate and EMI, setting rate_estimated /
+    emi_estimated on what was filled. A printed number is kept, with one exception:
+    an EMI that doesn't even cover the interest (interest-only "flexi" loans) can't
+    repay the loan, so it is replaced and the printed one returned as reported_emi."""
+    a = dict(account)
+    a["rate_estimated"] = a["emi_estimated"] = False
+    kind, left = a["type"], a["outstanding"]
+    sanctioned, tenure = a.get("sanctioned"), a.get("tenure_months")
+    if not a.get("rate"):
+        rate = None
+        if a.get("emi") and sanctioned and tenure and kind != "credit_card":
+            rate = _solve_rate(sanctioned, tenure, a["emi"])
+        rate = rate or TYPICAL_RATE[kind]
+        if a.get("emi") and months_to_close(left, rate, a["emi"]) is None:
+            # The printed EMI can't carry the typical rate: use one it can clear in a normal loan length.
+            rate = _solve_rate(left, TYPICAL_TENURE[kind], a["emi"]) or rate
+        a["rate"], a["rate_estimated"] = rate, True
+    if a.get("emi") and months_to_close(left, a["rate"], a["emi"]) is None:
+        a["reported_emi"], a["emi"] = a["emi"], None
+    if not a.get("emi") and kind != "credit_card":   # cards: the app uses 5% of the balance
+        if sanctioned and tenure and sanctioned >= left:
+            pay = emi(sanctioned, a["rate"], tenure)
+        else:
+            gone = _months_since(a.get("opened"), today) or 0
+            pay = emi(left, a["rate"], max(12, (tenure or TYPICAL_TENURE[kind]) - gone))
+        if months_to_close(left, a["rate"], pay) is None:
+            pay = emi(left, a["rate"], TYPICAL_TENURE[kind])
+        a["emi"], a["emi_estimated"] = float(math.ceil(pay)), True
+    return a
+
+
 # --------------------------------------------------------------- one loan
 
 def loan_summary(loan):

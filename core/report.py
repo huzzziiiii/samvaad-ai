@@ -15,6 +15,7 @@ import io
 import json
 import os
 import re
+from datetime import date as Date
 
 import requests
 
@@ -36,6 +37,8 @@ Extract the data below and reply with ONE JSON object only, no other text.
       "outstanding": current balance in rupees as a number,
       "emi": EMI / instalment amount in rupees as a number, or null if not shown,
       "rate": interest rate % per year as a number, or null if not shown,
+      "sanctioned": sanctioned / disbursed loan amount in rupees as a number, or null if not shown (null for credit cards),
+      "tenure_months": repayment tenure in months as a number, or null if not shown,
       "opened": "Mon YYYY" or null,
       "status": "active" | "closed" | "settled" | "written_off" | "other", from the account's status as printed,
       "closed_on": "Mon YYYY" if the report shows a Date Closed for it, else null
@@ -142,15 +145,18 @@ def _clean(raw):
         rate = num(a.get("rate"))
         if rate and rate > 60:
             rate = None
-        accounts.append({
+        tenure = num(a.get("tenure_months"))
+        accounts.append(L.estimate_missing({
             "type": t,
             "type_label": L.LOAN_TYPES[t],
             "lender": str(a.get("lender") or "").strip()[:60],
             "outstanding": round(out, 0),
             "emi": round(num(a.get("emi")), 0) if num(a.get("emi")) else None,
             "rate": rate,
+            "sanctioned": num(a.get("sanctioned")),
+            "tenure_months": int(tenure) if tenure and 1 <= tenure <= 480 else None,
             "opened": str(a.get("opened") or "").strip()[:12] or None,
-        })
+        }, Date.today()))
     return {"bureau": str(raw.get("bureau") or "unknown")[:12], "score": score, "report_date": date, "accounts": accounts}
 
 

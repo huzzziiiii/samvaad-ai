@@ -266,3 +266,41 @@ if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
             fn(); print("ok", name)
+
+
+def test_report_gaps_are_estimated_and_loans_can_be_saved():
+    from datetime import date
+    today = date(2026, 12, 25)
+    base = {"lender": "X", "opened": "Mar 2025", "rate": None, "emi": None}
+    for kind in L.LOAN_TYPES:
+        for left in (900, 351096, 4001635):
+            a = L.estimate_missing({**base, "type": kind, "outstanding": left}, today)
+            assert a["rate_estimated"] and a["rate"] == L.TYPICAL_RATE[kind]
+            assert a["emi_estimated"] == (kind != "credit_card")
+            L.clean_loan(a)   # must be accepted as it stands
+
+
+def test_report_numbers_are_never_overwritten():
+    from datetime import date
+    a = L.estimate_missing({"type": "personal", "outstanding": 808680, "rate": 14.5, "emi": 21000,
+                            "opened": "Mar 2026"}, date(2026, 12, 25))
+    assert (a["rate"], a["emi"], a["rate_estimated"], a["emi_estimated"]) == (14.5, 21000, False, False)
+
+
+def test_rate_worked_out_from_sanctioned_amount_tenure_and_emi():
+    from datetime import date
+    pay = round(L.emi(500000, 11.5, 60))
+    a = L.estimate_missing({"type": "car", "outstanding": 351096, "rate": None, "emi": pay, "sanctioned": 500000,
+                            "tenure_months": 60, "opened": "Mar 2025"}, date(2026, 12, 25))
+    assert abs(a["rate"] - 11.5) < 0.2 and a["rate_estimated"] and not a["emi_estimated"]
+
+
+def test_interest_only_emi_does_not_block_saving():
+    from datetime import date
+    a = L.estimate_missing({"type": "personal", "lender": "BAJAJ FIN LTD", "outstanding": 808680, "rate": 14.5,
+                            "emi": 9619, "opened": "Mar 2026"}, date(2026, 12, 25))
+    assert a["reported_emi"] == 9619 and a["emi_estimated"] and a["rate"] == 14.5
+    L.clean_loan(a)
+    for rate in (None, 14.0):   # tiny printed EMI, with and without a printed rate
+        L.clean_loan(L.estimate_missing({"type": "home", "lender": "X", "outstanding": 4000000, "rate": rate,
+                                         "emi": 500, "opened": None}, date(2026, 12, 25)))
